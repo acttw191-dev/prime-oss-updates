@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Prime OSS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/hls.min.js"></script><script src="vendor/mpegts.min.js"></script></head>
+<body>
+<div id="tbar"><button id="gback" title="Back (Alt+Left)"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button><svg viewBox="0 0 24 24"><path d="M6 4.5v15l13-7.5z" fill="#8b5cff"/></svg><span>Prime OSS</span></div>
+<div id="rail"><button class="av" id="avatar" title="Prime OSS"><span>P</span></button><div class="rl"></div></div>
+<main>
+  <header><input id="search" placeholder="Search movies, series, channels…  ( / )"><div id="chips"></div></header>
+  <button id="sback" class="hidden">← Settings</button>
+  <section id="view"></section>
+</main>
+<div id="detail" class="hidden"></div>
+<div id="trailer" class="hidden"></div>
+<div id="cwmenu" class="hidden"></div>
+<div id="picker" class="hidden"></div>
+<div id="modal" class="hidden"></div>
+<div id="player" class="hidden">
+  <video id="video" playsinline></video>
+  <div id="pbuf" class="hidden"><div class="spin"></div></div>
+  <div id="pstat" class="hidden"></div>
+  <div id="pui">
+    <div class="ptop"><button class="pb" id="pback" title="Back (Esc)"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button></div>
+    <div class="pmid"><button class="pb big" id="pm10" title="Back 10 s (J)"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg><b>10</b></button>
+      <button class="pb huge" id="pplay" title="Play / pause (Space)"></button>
+      <button class="pb big" id="pp10" title="Forward 10 s (L)"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg><b>10</b></button></div>
+    <div class="pbot"><div class="pbarrow"><div id="pbar"><div id="pbuffered"></div><div id="pprog"></div><div id="pknob"></div><div id="ptip">0:00</div></div><span id="ptime">0:00 / 0:00</span></div>
+      <div class="prow"><div class="pl"><button class="pb sm" id="pplay2"></button><button class="pb sm" id="pm10b" title="Back 10 s (J)"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button><button class="pb sm" id="pp10b" title="Forward 10 s (L)"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+        <button class="pb sm" id="pvol" title="Mute (M)"></button><input type="range" id="pvr" min="0" max="1" step="0.02" value="1"></div>
+        <div class="pc"><div id="ptitle"></div></div>
+        <div class="pr"><button class="pb sm hidden" id="pnext" title="Next episode (N)"><svg viewBox="0 0 24 24"><path d="M6 5.5v13l9-6.5z" class="fill"/><path d="M18 5.5v13"/></svg></button>
+        <button class="pb sm hidden" id="peps" title="Episodes"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M3 8h18"/></svg></button>
+        <div class="pmenuwrap"><button class="pb sm" id="pcc" title="Audio and subtitles (C)"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2.2 2.2 0 1 0 0 3M17 10.5a2.2 2.2 0 1 0 0 3"/></svg></button><div id="ccmenu" class="pmenu hidden"></div></div>
+        <div class="pmenuwrap"><button class="pb sm" id="pq" title="Quality and sources (Q)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9"/></svg></button><div id="qmenu" class="pmenu hidden"></div></div>
+        <button class="pb sm" id="pfs" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div></div>
+  </div>
+  <div id="perr"></div><input type="file" id="subfile" accept=".srt,.vtt" class="hidden">
+</div>
+<div id="toast"></div>
+<script src="meta.js"></script><script src="app.js"></script><script src="playlist.js"></script></body></html>

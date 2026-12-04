@@ -1,0 +1,43 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Prime OSS · Control</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css"><style>body{display:block;overflow:auto;height:auto}.wrap{max-width:860px;margin:0 auto;padding:30px 20px 80px}h1{font-size:28px;margin-bottom:4px;background:linear-gradient(90deg,var(--p1),var(--p2),var(--p3));-webkit-background-clip:text;color:transparent}
+.muted{color:var(--dim);font-size:13px}.row2{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.row2 input{flex:1;min-width:180px}code{background:rgba(255,255,255,.08);padding:2px 8px;border-radius:8px}</style></head>
+<body><div class="bg"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
+<div class="wrap"><h1>▶ PRIME OSS · Control</h1><div class="muted" id="status">Loading…</div><div id="lock" class="panel hidden"><b>Enter the PIN shown in the app</b><div class="add"><input id="pin" placeholder="6-digit PIN"><button class="btn" id="pinbtn">Unlock</button></div></div>
+<div id="main" class="hidden">
+<h2>Providers <small>changes sync to the app within seconds</small></h2><div id="prov"></div>
+<div class="panel"><b>Add addon</b><div class="add"><input id="aurl" placeholder="https://…/manifest.json"><button class="btn" id="aadd">Add</button></div></div>
+<div class="panel"><b>Add M3U list</b><div class="add"><input id="mname" placeholder="Name" style="max-width:200px"><input id="murl" placeholder="M3U URL"><button class="btn" id="madd">Add</button></div><textarea id="mtext" placeholder="…or paste the M3U text here"></textarea><button class="btn ghost" id="mpaste" style="margin-top:8px">Add pasted list</button></div>
+<h2>TMDB catalog</h2><div class="panel"><div class="muted" id="tstat"></div><div class="add"><input id="tkey" type="password" placeholder="TMDB API key or read access token"><button class="btn" id="tsave">Save</button><button class="btn ghost" id="tclear">Remove</button></div></div>
+<h2>Updates</h2><div class="panel"><div class="muted" id="ver"></div><div class="add"><input id="uurl" placeholder="https://…/update.json"><button class="btn ghost" id="usave">Save</button></div><div class="add"><button class="btn" id="ucheck">Check for updates</button><button class="btn" id="uapply">Install update</button></div><div class="muted" id="umsg" style="margin-top:8px"></div></div>
+<h2>Control from other devices</h2><div class="panel"><div class="prov"><div class="n"><b>Allow phone / other PC on the same Wi-Fi</b><span id="lan"></span></div><div class="sw" id="rsw"></div></div><div class="muted" style="margin-top:8px">Turning this on or off needs an app restart. Others must enter the PIN. Not reachable from the internet.</div></div>
+</div></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let cfg={};const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2500)};
+const api=async(u,o)=>{const r=await fetch(u,o);const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||r.status),{status:r.status,j});return j};
+const put=async b=>{cfg=await api('/api/config',{method:'PUT',body:JSON.stringify(b)});draw()};
+function draw(){
+ $('#prov').innerHTML=cfg.providers.map((p,i)=>`<div class="panel prov"><span class="gi g-${p.kind==='m3u'?'tv':p.kind==='tmdb'?'movie':'providers'}" style="width:44px;height:44px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p.kind==='m3u'?'<rect x="3" y="7" width="18" height="12" rx="2.5"/><path d="m8 3 4 4 4-4"/>':p.kind==='tmdb'?'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 5v14M17 5v14"/>':'<path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/>'}</svg></span><div class="n"><b>${esc(p.name)}</b><span>${p.kind}${p.url&&p.url!=='tmdb'?' · '+esc(p.url):''}</span></div><div class="sw ${p.on?'on':''}" data-i="${i}"></div>${p.kind==='tmdb'?'':`<button class="x" data-d="${i}">✕</button>`}</div>`).join('');
+ document.querySelectorAll('.sw[data-i]').forEach(s=>s.onclick=()=>{cfg.providers[s.dataset.i].on=!cfg.providers[s.dataset.i].on;put({providers:cfg.providers})});
+ document.querySelectorAll('[data-d]').forEach(s=>s.onclick=()=>{cfg.providers.splice(s.dataset.d,1);put({providers:cfg.providers})});
+ $('#tstat').textContent=cfg.tmdbKeySet?'TMDB key is saved. Catalog rows appear in the app.':'Get a free key at themoviedb.org/settings/api, then paste it here.';
+ $('#uurl').value=cfg.updateUrl||'';$('#rsw').classList.toggle('on',!!cfg.remote);
+}
+async function init(){
+ try{cfg=await api('/api/config');}catch(e){ if(e.status===403){$('#lock').classList.remove('hidden');$('#status').textContent='Locked';return} throw e}
+ $('#lock').classList.add('hidden');$('#main').classList.remove('hidden');draw();
+ const s=await api('/api/status');$('#status').textContent='App v'+s.shell+' · content v'+s.content;$('#ver').textContent='Installed: app v'+s.shell+', content v'+s.content;
+ $('#lan').textContent=s.remote?(s.lan.join('  ')+(s.pin?'   PIN: '+s.pin:'')):'Off';
+}
+$('#pinbtn').onclick=()=>{document.cookie='pin='+$('#pin').value+';path=/';init()};
+$('#aadd').onclick=async()=>{let u=$('#aurl').value.trim().replace(/^stremio:\/\//,'https://');if(!u)return;try{const m=await api('/api/proxy?url='+encodeURIComponent(u));cfg.providers.push({id:'a'+Date.now(),kind:'addon',name:m.name||'Addon',url:u,on:true});await put({providers:cfg.providers});$('#aurl').value='';toast('Added')}catch{toast('Not a valid addon manifest')}};
+$('#madd').onclick=async()=>{const u=$('#murl').value.trim();if(!u)return;cfg.providers.push({id:'m'+Date.now(),kind:'m3u',name:$('#mname').value.trim()||'My M3U',url:u,on:true});await put({providers:cfg.providers});toast('Added')};
+$('#mpaste').onclick=async()=>{const t=$('#mtext').value;if(!t.includes('#EXTINF'))return toast('Not an M3U');cfg.providers.push({id:'m'+Date.now(),kind:'m3u',name:$('#mname').value.trim()||'Pasted list',text:t,pasted:true,url:'',on:true});await put({providers:cfg.providers});$('#mtext').value='';toast('Added')};
+$('#tsave').onclick=async()=>{const k=$('#tkey').value.trim();if(k){await put({tmdbKey:k});$('#tkey').value='';toast('Saved')}};
+$('#tclear').onclick=()=>put({tmdbKey:''});
+$('#usave').onclick=async()=>{await put({updateUrl:$('#uurl').value.trim()});toast('Saved')};
+$('#ucheck').onclick=async()=>{try{const u=await api('/api/update/check');$('#umsg').textContent=u.needsReinstall?'v'+u.version+' needs a new installer.':u.newer?'Update available: v'+u.version+(u.notes?' · '+u.notes:''):'You are up to date.'}catch(e){$('#umsg').textContent=e.message}};
+$('#uapply').onclick=async()=>{try{const r=await api('/api/update/apply',{method:'POST'});$('#umsg').textContent=r.applied?'Installed v'+r.version+'. Reload the app (Ctrl+R) to use it.':'Already up to date.';init()}catch(e){$('#umsg').textContent=e.message}};
+$('#rsw').onclick=()=>put({remote:!cfg.remote}).then(init);
+init();
+</script></body></html>

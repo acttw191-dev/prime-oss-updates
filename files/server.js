@@ -143,7 +143,7 @@ async function handler(req, res) {
         for (const ua of [UA_VLC, 'IPTVSmartersPro', 'okhttp/4.12.0']) { if (![401, 403, 406, 458].includes(r.status)) break; r.body && r.body.cancel().catch(() => {}); r = await fetch(target, { headers: { ...headers, 'user-agent': ua }, redirect: 'follow', signal: ac.signal }); }
         clearTimeout(killT);
         const out = { 'access-control-allow-origin': '*' };
-        for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (r.headers.get(h)) out[h] = r.headers.get(h);
+        for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (r.headers.get(h) && !(h === 'content-length' && r.headers.get('content-encoding'))) out[h] = r.headers.get(h); // fetch() already decompresses: the compressed length would cut the reply short
         res.writeHead(r.status, out); if (!r.body) return res.end();
         const reader = r.body.getReader(); req.on('close', () => reader.cancel().catch(() => {}));
         for (;;) { const { done, value } = await reader.read(); if (done) break; if (!res.write(value)) await new Promise(k => res.once('drain', k)); }
@@ -171,7 +171,8 @@ async function handler(req, res) {
           EPG.set(src, { at: Date.now(), data }); return send(res, 200, data);
         } catch (e) { return send(res, 502, { error: String(e.message || e) }); } finally { clearTimeout(tm); }
       }
-      if (u.pathname === '/api/caps') return send(res, 200, { ffmpeg: !!FF });
+      if (u.pathname === '/api/caps') return send(res, 200, { ffmpeg: !!FF, torrent: !!TENGINE });
+      if (u.pathname === '/api/torrent/info' || u.pathname === '/api/torrent/stream') return torrentProxy(req, res, u);
       if (u.pathname === '/api/sniff') return send(res, 200, await sniff(u.searchParams.get('url'), decH(u.searchParams.get('h'))));
       if (u.pathname === '/api/probe') return send(res, 200, await ffprobe(u.searchParams.get('url'), decH(u.searchParams.get('h')), u.searchParams.get('ua')));
       if (u.pathname === '/api/stream') return streamProxy(req, res, u);
@@ -221,6 +222,28 @@ async function sniff(url, hdr) {
     } catch (e) { clearTimeout(t); last = { status: 0, error: e.name === 'AbortError' ? 'timeout' : String((e.cause && (e.cause.code || e.cause.message)) || e.message) }; }
   }
   return last;
+}
+/* ---------- torrent streaming: a separate engine process (WebTorrent) started on first use; this server only relays its answers ---------- */
+const TENGINE = [process.resourcesPath && path.join(process.resourcesPath, 'torrent', 'engine.mjs'), path.join(__dirname, 'torrent', 'engine.mjs')].filter(Boolean).find(p => { try { return fs.existsSync(p); } catch { return false; } }) || null;
+let tProc = null, tPort = null;
+function torrentEngine() {
+  if (tPort) return tPort;
+  return tPort = new Promise((ok, no) => {
+    let done = false; const fail = e => { if (done) return; done = true; tPort = null; tProc = null; no(e); };
+    try { tProc = require('child_process').spawn(process.execPath, [TENGINE], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PRIMEOSS_TMP: path.join(DATA, 'torrent-tmp') }, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }); } catch (e) { return fail(e); }
+    let buf = ''; tProc.stdout.on('data', d => { buf += d; const m = /PORT (\d+)/.exec(buf); if (m && !done) { done = true; ok(+m[1]); } });
+    tProc.on('error', fail); tProc.on('exit', () => { tProc = null; tPort = null; fail(new Error('torrent engine stopped')); });
+    setTimeout(() => fail(new Error('torrent engine did not start')), 15000);
+  });
+}
+process.on('exit', () => { try { tProc && tProc.kill(); } catch {} });
+async function torrentProxy(req, res, u) {
+  if (!TENGINE) return send(res, 501, { error: 'torrent engine not available in this build' });
+  let port; try { port = await torrentEngine(); } catch (e) { return send(res, 502, { error: String(e.message || e) }); }
+  const kind = u.pathname.endsWith('/info') ? 'info' : 'stream', headers = {}; if (req.headers.range) headers.range = req.headers.range;
+  const pr = http.request({ host: '127.0.0.1', port, path: '/' + kind + u.search, method: req.method, headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+  pr.on('error', () => { if (!res.headersSent) send(res, 502, { error: 'torrent engine not reachable' }); else try { res.end(); } catch {} });
+  res.on('close', () => pr.destroy()); pr.end();
 }
 function uaOf(s) { return s === 'vlc' ? UA_VLC : (s && s.length > 6 ? s : UA_CHROME); }
 async function streamProxy(req, res, u) {

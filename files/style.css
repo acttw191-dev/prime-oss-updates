@@ -381,3 +381,51 @@ body[data-route=pl] #view{padding-top:44px}
 .irow{display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding:6px 10px;font-size:13px}
 .irow small{color:#888;flex:none;font-size:11.5px}
 .irow b{font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
+
+/* ===== v0.5.15 player: exact Nuvio geometry, measured from the 1919x1079 reference ===== */
+.ptop{padding:48px 10px 0}
+.ppills{gap:10px}
+.pill{width:55px;height:55px;border-radius:50%;background:rgba(18,18,18,.55);border:0}
+.pill:hover{background:rgba(45,45,45,.75)}
+.pill svg{width:24px;height:24px}
+.pmenu{top:64px;bottom:auto}
+#ccmenu{top:64px}
+.pbot{padding:0 28px 22px}
+.pmeta{margin:0 27px 7px}
+.pmeta h2#ptitle{font-size:36px}
+#psub{font-size:20px;gap:10px;margin-top:10px}
+#psub .bd,#psub .qd{width:12px;height:12px}
+#pbar{height:12px;border-radius:12px;margin:0 10px 10px 27px}
+#pbar:hover{height:12px}
+#ptip{bottom:24px;font-size:14px}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.pl,.pr{display:flex;align-items:center}
+.pl{gap:52px}
+.pr{gap:20px}
+.prow .pb.sm{flex:0 0 auto;min-width:0}
+.prow .pmenuwrap{flex:0 0 auto}
+#pplay2{width:78px;height:78px;margin-right:-7px}
+#pplay2:hover{transform:scale(1.05)}
+#pplay2 svg{width:32px;height:32px}
+.prow .pb.sm svg{width:30px;height:30px}
+#pvol svg{width:38px;height:38px}
+#pvr{width:200px;height:6px}
+#pvr::-webkit-slider-thumb{width:40px;height:40px}
+#pvr::-moz-range-thumb{width:40px;height:40px}
+#ptime{font-size:28px;margin-left:0}
+.pmenu.up{bottom:96px}
+/* loading screen, same reference */
+.plinfo{left:28px;right:28px;bottom:100px;max-width:560px}
+.pllabel{font-size:20px;margin-bottom:60px}
+#pllogo{max-height:76px;margin-bottom:38px}
+#pltitle{font-size:56px;margin-bottom:38px}
+#plfrom{font-size:24px;margin-bottom:20px}
+#pldesc{font-size:20px;line-height:1.7}
+#pstat{font-size:14px}
+
+/* v0.5.15b: beat .prow .pl specificity for the measured icon gaps */
+.prow .pl{gap:52px}
+.prow .pr{gap:20px}
+
+/* v0.5.15c: loading backdrop dimmed like the reference */
+#pload .plshade{background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.42) 45%,rgba(0,0,0,.92))}

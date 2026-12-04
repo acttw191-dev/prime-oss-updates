@@ -768,15 +768,18 @@ async function openPicker(o) {
   const job = streamJob(o.type, o.id, o.title, o.altIds), re = o.resume;
   const alt = s => ({ torrent:!!(s.torrent && s.infoHash), url:s.url, headers:s.headers, notWebReady:s.notWebReady, from:s.from, label:String(s.title || s.name || 'Stream').split('\n')[0].trim().slice(0, 60), q:qualOf(s) || '' });
   const shellHtml = (body, chips) => `<div class="pbox"><div class="phead"><div><h3>Choose a source</h3><small>${esc(o.title)}</small></div><button class="rb" id="pkx" title="Close (Esc)">✕</button></div>${chips || ''}<div class="pbody">${body}</div></div>`;
-  let filt = 'All';
+  let filt = 'All', ddOpen = false, ddQ = '', chipX = 0;
   let timer = 0, painted = false;
   const paint = () => { timer = 0; if (g !== pickGen) { job.subs.delete(later); return; }
+    if (ddOpen && p.querySelector('.pcq') && document.activeElement === p.querySelector('.pcq') && !paint.force) { timer = setTimeout(paint, 500); return; } paint.force = false;
     const ss = job.out.map((s, i) => (s.i = i, s)), P = ss.filter(s => s.url).sort((a, b) => sScore(b) - sScore(a));
     const groups = []; [...ss].sort((a, b) => sScore(b) - sScore(a)).forEach(s => { let gp = groups.find(x => x.name === s.from); if (!gp) groups.push(gp = { name:s.from, rows:[] }); gp.rows.push(s); });
     let html = re ? `<div class="srow resume" data-resume><span class="sq">▶</span><div class="sm"><b>Resume from ${fmt(re.time)}</b><small>Continue with the source you used last</small></div></div>` : '';
     if (P.length) { const b = P[0], lb = alt(b); html += `<div class="srow resume" data-best><span class="sq">★</span><div class="sm"><b>Play best source</b><small>${esc(b.from)}${lb.q ? ' · ' + esc(lb.q) : ''} · ${esc(lb.label)}</small></div></div>`; }
     if (filt !== 'All' && !groups.some(x => x.name === filt)) filt = 'All';
-    const chips = groups.length > 1 ? `<div class="pchips"><button class="pchip ${filt === 'All' ? 'on' : ''}" data-f="All">All <small>${ss.length}</small></button>${groups.map(gp => `<button class="pchip ${filt === gp.name ? 'on' : ''}" data-f="${esc(gp.name)}">${esc(gp.name)} <small>${gp.rows.length}</small></button>`).join('')}</div>` : '';
+    const chipsInner = groups.length > 1 ? `<div class="pchips" role="tablist"><button class="pchip ${filt === 'All' ? 'on' : ''}" data-f="All">All <small>${ss.length}</small></button>${groups.map(gp => `<button class="pchip ${filt === gp.name ? 'on' : ''}" data-f="${esc(gp.name)}">${esc(gp.name)} <small>${gp.rows.length}</small></button>`).join('')}</div>` : '';
+    const many = groups.length > 5;
+    const chips = groups.length > 1 ? `<div class="pcbar"><button class="pcarr l" tabindex="-1" aria-label="Scroll left">‹</button>${chipsInner}<button class="pcarr r" tabindex="-1" aria-label="Scroll right">›</button>${many ? `<button class="pcmore ${ddOpen ? 'on' : ''}" title="Search all providers">All providers ▾</button>` : ''}</div>${ddOpen ? `<div class="pcdd"><input class="pcq" placeholder="Search ${groups.length} providers…" value="${esc(ddQ)}"><div class="pcl">${[{ name:'All', n:ss.length }, ...groups.map(gp => ({ name:gp.name, n:gp.rows.length }))].filter(x => !ddQ || x.name.toLowerCase().includes(ddQ.toLowerCase())).map(x => `<button class="pcli ${filt === x.name ? 'on' : ''}" data-f="${esc(x.name)}"><span>${esc(x.name)}</span><small>${x.n}</small></button>`).join('') || '<div class="pnote">No match</div>'}</div></div>` : ''}` : '';
     html += [{ name:'', rows:groups.filter(gp => filt === 'All' || gp.name === filt).flatMap(gp => gp.rows).sort((a, b) => sScore(b) - sScore(a)) }].map(gp => gp.rows.map(s => {
       const lines = String(s.title || 'Stream').split('\n').map(x => x.trim()).filter(Boolean), q = qualOf(s), sz = sizeOf(s);
       return `<div class="srow ${s.url ? '' : 'off'}" data-i="${s.i}"><span class="sq ${q ? 'q' + q.replace(/\W/g, '') : ''}">${esc(q || '·')}</span><div class="sm"><b>${esc(lines[0] || 'Stream')}</b>${lines[1] ? `<small>${esc(lines.slice(1).join(' · '))}</small>` : ''}${groups.length > 1 && filt === 'All' ? `<small class="sfrom">${esc(s.from)}</small>` : ''}</div><div class="stg">${tagsOf(s).map(t => `<i>${esc(t)}</i>`).join('')}${sz ? `<i class="sz">${esc(sz)}</i>` : ''}${s.torrent && s.infoHash && seedsOf(s) >= 0 ? `<i class="sd">${seedsOf(s)} seeders</i>` : ''}${s.url ? '' : s.torrent ? '<i class="sz">Torrent, needs 0.7.0</i>' : `<i class="sz" title="fields: ${esc(s.keys || '')}">No playable link</i>`}${s.url && hostBad(s.url) ? '<i class="sz">blocked recently</i>' : ''}${heavyFmt(s) ? '<i class="sz">may need conversion</i>' : ''}</div></div>`; }).join('')).join('');
@@ -784,13 +787,38 @@ async function openPicker(o) {
     else if (!ss.length) html += '<div class="pnote">No sources found.' + (job.errs.length ? '<br><small>' + [...new Set(job.errs.map(e => e.from + ': ' + e.msg))].slice(0, 6).map(esc).join('<br>') + '</small>' : ' Add a stream addon (Providers) or an M3U list.') + '</div>';
     else if (job.total) html += `<div class="pnote">${ss.length} sources · all addons answered in ${(job.total / 1000).toFixed(1)}s</div>`;
     const keep = p.querySelector('.pbody'), st = keep ? keep.scrollTop : 0;
-    p.innerHTML = shellHtml(html, chips); $('#pkx').onclick = closePicker; p.querySelectorAll('.pchip').forEach(b => b.onclick = () => { filt = b.dataset.f; paint(); }); p.onclick = e => { if (e.target === p) closePicker(); }; if (st) p.querySelector('.pbody').scrollTop = st; painted = true;
+    const hadFocus = p.contains(document.activeElement) && document.activeElement.classList.contains('pchip') ? document.activeElement.dataset.f : null, cx0 = p.querySelector('.pchips') ? p.querySelector('.pchips').scrollLeft : chipX;
+    p.innerHTML = shellHtml(html, chips); $('#pkx').onclick = closePicker; wireChips(cx0, hadFocus); p.onclick = e => { if (e.target === p) closePicker(); }; if (st) p.querySelector('.pbody').scrollTop = st; painted = true;
     const run = s => { if (!s.url) return toast(s.torrent ? 'Torrent streams need Prime OSS 0.7.0' : 'This stream has no playable link'); const k = P.indexOf(s);
       play(s.url, o.title, o.ctx, { torrent:!!(s.torrent && s.infoHash), headers:s.headers, notWebReady:s.notWebReady, from:s.from, label:alt(s).label, q:alt(s).q, alts:[...P.slice(k + 1), ...P.slice(0, k)].map(alt) }); };
     p.querySelectorAll('.srow[data-i]').forEach(r => r.onclick = () => run(ss[+r.dataset.i]));
     const bb = p.querySelector('[data-best]'); if (bb) bb.onclick = () => run(P[0]);
     const rr = p.querySelector('[data-resume]'); if (rr) rr.onclick = () => play(re.url, re.title, re.ctx, { alts:P.map(alt) });
     if (job.done) job.subs.delete(later);
+  };
+  const pick = f => { filt = f; ddOpen = false; ddQ = ''; paint.force = true; paint(); const a = p.querySelector('.pchip.on'); if (a) a.scrollIntoView({ inline:'center', block:'nearest' }); };
+  const wireChips = (cx0, focusF) => {
+    p.querySelectorAll('.pchip,.pcli').forEach(b => b.onclick = () => pick(b.dataset.f));
+    const sc = p.querySelector('.pchips'); if (!sc) return; const bar = sc.parentNode, L = bar.querySelector('.l'), R = bar.querySelector('.r');
+    const edges = () => { chipX = sc.scrollLeft; const m = sc.scrollWidth - sc.clientWidth - 1; bar.classList.toggle('fl', sc.scrollLeft > 1); bar.classList.toggle('fr', sc.scrollLeft < m); L.style.display = sc.scrollLeft > 1 ? '' : 'none'; R.style.display = sc.scrollLeft < m ? '' : 'none'; };
+    sc.scrollLeft = cx0; sc.onscroll = edges; edges(); requestAnimationFrame(edges);
+    const step = d => sc.scrollBy({ left:d * Math.max(160, sc.clientWidth * .7), behavior:'smooth' });
+    L.onclick = () => step(-1); R.onclick = () => step(1);
+    bar.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); sc.scrollLeft += e.deltaY; } }, { passive:false });   // plain mouse wheel scrolls sideways
+    let dn = null, moved = false;   // drag with the mouse to scroll
+    sc.onmousedown = e => { if (e.button === 0) { dn = { x:e.clientX, l:sc.scrollLeft }; moved = false; } };
+    window.addEventListener('mousemove', sc._mm = e => { if (!dn) return; const dx = e.clientX - dn.x; if (Math.abs(dx) > 4) moved = true; if (moved) sc.scrollLeft = dn.l - dx; });
+    window.addEventListener('mouseup', sc._mu = () => { dn = null; window.removeEventListener('mousemove', sc._mm); window.removeEventListener('mouseup', sc._mu); });
+    sc.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    sc.onkeydown = e => { const cs = [...sc.querySelectorAll('.pchip')], i = cs.indexOf(document.activeElement); if (i < 0) return; let j = -1;
+      if (e.key === 'ArrowRight') j = Math.min(cs.length - 1, i + 1); else if (e.key === 'ArrowLeft') j = Math.max(0, i - 1); else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = cs.length - 1;
+      if (j >= 0) { e.preventDefault(); cs[j].focus(); cs[j].scrollIntoView({ inline:'nearest', block:'nearest', behavior:'smooth' }); } };
+    sc.addEventListener('focusin', e => { if (e.target.scrollIntoView) e.target.scrollIntoView({ inline:'nearest', block:'nearest' }); });
+    const mb = bar.querySelector('.pcmore'); if (mb) mb.onclick = () => { ddOpen = !ddOpen; ddQ = ''; paint.force = true; paint(); const q = p.querySelector('.pcq'); if (q) q.focus(); };
+    if (focusF != null) { const f = [...sc.querySelectorAll('.pchip')].find(x => x.dataset.f === focusF); if (f) f.focus({ preventScroll:true }); }
+    const q = p.querySelector('.pcq'); if (q) { q.oninput = () => { ddQ = q.value; const pos = q.selectionStart; paint.force = true; paint(); const n = p.querySelector('.pcq'); n.focus(); n.setSelectionRange(pos, pos); };
+      q.onkeydown = e => { if (e.key === 'Enter') { const f = p.querySelector('.pcli'); if (f) pick(f.dataset.f); } else if (e.key === 'Escape') { e.stopPropagation(); ddOpen = false; paint.force = true; paint(); } else if (e.key === 'ArrowDown') { e.preventDefault(); const f = p.querySelector('.pcli'); if (f) f.focus(); } };
+      p.querySelectorAll('.pcli').forEach(b => b.onkeydown = e => { const l = [...p.querySelectorAll('.pcli')], i = l.indexOf(b); if (e.key === 'ArrowDown') { e.preventDefault(); (l[i + 1] || b).focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); (i ? l[i - 1] : q).focus(); } }); }
   };
   const later = () => { if (!timer) timer = setTimeout(paint, painted ? 120 : 0); };
   p.innerHTML = shellHtml('<div class="spin"></div><div class="pnote">Asking your addons…</div>'); $('#pkx').onclick = closePicker;

@@ -4,10 +4,20 @@
   "minShell": "0.0.0",
   "files": [
     {
+      "path": "app.js",
+      "sha256": "a1c8de680db07c8851c73df86f03c7c77434f61ace8102af02c0b6dd175b79ea",
+      "url": "files/app.js"
+    },
+    {
+      "path": "index.html",
+      "sha256": "f1f48f2d7a6c90668b1c4ca5edf74fa9563ff6b65945ef4d166a215c6bb70489",
+      "url": "files/index.html"
+    },
+    {
       "path": "style.css",
       "sha256": "b42d3f50da09b9d7ff75d01813e33156b0080e7a5073420740ce54765b966e15",
       "url": "files/style.css"
     }
   ],
-  "sig": "GOk4ZNpb/foYDUV2/CnHnXLR0ZHdo0f4fk7WGiuBNLQY1SG6gEdXtX4OsAMArCR93PL16N6hp9J3Xm0WlqKYDw=="
+  "sig": "U6yDyDBb4ee8C6G/fenJZ6z4TM0H9LIOX8irkGm5939DMcjxroYW2cdU1k1S6rVObE9zN8aAHaZEelXJn3+sDw=="
 }

@@ -5,7 +5,8 @@
 const $ = s => document.querySelector(s);
 const LS = { get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
 const px = u => '/api/proxy?url=' + encodeURIComponent(u);
-const jget = async u => { const r = await fetch(px(u)); if(!r.ok) throw new Error(r.status); return r.json(); };
+const jget = async u => { try { const r = await fetch(px(u)); if(!r.ok) throw new Error(r.status); return await r.json(); }
+  catch (e) { const r = await fetch(u); if(!r.ok) throw new Error(r.status); return r.json(); } }; // fallback: straight from the app when the local proxy gives a cut-off answer (older shells cut compressed replies)
 const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const toast = m => { const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('show'),2800); };
 
@@ -280,7 +281,7 @@ function renderProviders() {
   $('#aadd').onclick = async () => {
     let u = $('#aurl').value.trim().replace(/^stremio:\/\//,'https://'); if (!u) return;
     try { const m = await jget(u); providers.push({ id:'a'+Date.now(), kind:'addon', name:m.name||'Addon', url:u, on:true }); save(); toast('Added '+(m.name||'addon')); await loadAll(); renderProviders(); }
-    catch { toast('That is not a valid addon manifest URL'); }
+    catch (e) { toast('Could not read that addon manifest' + (e && /^\d{3}$/.test(e.message) ? ' (HTTP ' + e.message + ')' : '') + '. Check the link.'); }
   };
   $('#tsave').onclick = async () => { const k = $('#tkey').value.trim(); if (!k) return; await fetch('/api/config', { method:'PUT', body: JSON.stringify({ tmdbKey:k }) }); await pullConfig(); toast('TMDB key saved'); await loadAll(); renderProviders(); };
   const addM3U = async (p) => { providers.push(p); save(); toast('Added '+p.name); await loadAll(); renderProviders(); };

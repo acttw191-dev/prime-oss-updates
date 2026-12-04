@@ -359,13 +359,18 @@ async function getMeta(it) {
   return it;
 }
 /* Sources: every addon is asked in parallel with a short timeout, results stream in as each answers, jobs are cached per title/episode and can be prefetched. */
-const SCACHE = new Map(), STREAM_MS = 25000, SCACHE_TTL = 10 * 60 * 1000;
+const SCACHE = new Map(), STREAM_MS = 30000, SCACHE_TTL = 10 * 60 * 1000;
 const sKey = (type, id, extra) => type + '|' + id + '|' + (extra || []).join(',');
-const trackersOf = s => (s.sources || []).filter(x => /^tracker:/i.test(x)).map(x => x.slice(8)).slice(0, 20);
+const trackersOf = s => (s.sources || []).filter(x => /^tracker:/i.test(x)).map(x => x.slice(8)).slice(0, 80);
 const torrentUrl = o => location.origin + '/api/torrent/stream?ih=' + encodeURIComponent(o.infoHash) + (Number.isInteger(o.fileIdx) ? '&idx=' + o.fileIdx : '') + (o.trackers && o.trackers.length ? '&tr=' + encodeURIComponent(o.trackers.join(',')) : '') + (o.peers && o.peers.length ? '&px=' + encodeURIComponent(o.peers.join(',')) : '');
-const mkStream = (p, s0) => { const o = mkStream0(p, s0); if (o.torrent && o.infoHash && caps.torrent) { o.trackers = trackersOf(s0); o.peers = (s0.sources || []).filter(x => /^peer:/i.test(x)).map(x => x.slice(5)).slice(0, 5); o.url = torrentUrl(o); } return o; };
+const mkStream = (p, s0) => { const o = mkStream0(p, s0); if (o.torrent && o.infoHash && caps.torrent) { o.trackers = trackersOf(s0); o.peers = (s0.sources || []).filter(x => /^peer:/i.test(x)).map(x => x.slice(5)).slice(0, 25); o.url = torrentUrl(o); } return o; };
 const mkStream0 = (p, s) => { const bh = s.behaviorHints || {}; return { from: p.name, name: s.name || '', title: s.title || s.description || bh.filename || '', torrent: !(s.url && !/^magnet:/i.test(s.url)) && (!!s.infoHash || /^magnet:/i.test(s.url || '') || /^magnet:/i.test(s.externalUrl || '')), url: /^magnet:/i.test(s.url || '') ? '' : s.url, infoHash: s.infoHash, fileIdx: s.fileIdx, sources: s.sources, keys: Object.keys(s).join(', '), headers: bh.proxyHeaders && bh.proxyHeaders.request, notWebReady: !!bh.notWebReady, size: bh.videoSize }; };
-async function streamFetch(u) { const c = new AbortController(), t = setTimeout(() => c.abort(), STREAM_MS); try { const r = await fetch(px(u), { signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
+async function streamFetch(u) {   // every addon gets its own timer and its own connection: direct to the addon host first (the browser allows 6 connections per host, so going through one local proxy made addons wait in line), local proxy only if the direct call is blocked
+  const c = new AbortController(), t = setTimeout(() => c.abort(), STREAM_MS);
+  try {
+    let r; try { r = await fetch(u, { signal: c.signal }); } catch (e) { if (e.name === 'AbortError') throw e; r = await fetch(px(u), { signal: c.signal }); }
+    if (!r.ok) throw new Error(r.status); return await r.json();
+  } finally { clearTimeout(t); } }
 function streamJob(type, id, title, extra) {
   const k = sKey(type, id, extra), c = SCACHE.get(k);
   if (c && Date.now() - c.t < (c.done && !c.out.length ? (c.errs.length ? 0 : 15000) : SCACHE_TTL)) return c;   // an empty or failed answer is not kept long
@@ -768,8 +773,8 @@ async function openPicker(o) {
   const job = streamJob(o.type, o.id, o.title, o.altIds), re = o.resume;
   const alt = s => ({ torrent:!!(s.torrent && s.infoHash), url:s.url, headers:s.headers, notWebReady:s.notWebReady, from:s.from, label:String(s.title || s.name || 'Stream').split('\n')[0].trim().slice(0, 60), q:qualOf(s) || '' });
   const shellHtml = (body, chips) => `<div class="pbox"><div class="phead"><div><h3>Choose a source</h3><small>${esc(o.title)}</small></div><button class="rb" id="pkx" title="Close (Esc)">✕</button></div>${chips || ''}<div class="pbody">${body}</div></div>`;
-  let filt = 'All', ddOpen = false, ddQ = '', chipX = 0;
-  let timer = 0, painted = false;
+  let filt = 'All', ddOpen = false, ddQ = '', chipX = 0, shown = 60;
+  let timer = 0, painted = false, moreLeft = 0;
   const paint = () => { timer = 0; if (g !== pickGen) { job.subs.delete(later); return; }
     if (ddOpen && p.querySelector('.pcq') && document.activeElement === p.querySelector('.pcq') && !paint.force) { timer = setTimeout(paint, 500); return; } paint.force = false;
     const ss = job.out.map((s, i) => (s.i = i, s)), P = ss.filter(s => s.url).sort((a, b) => sScore(b) - sScore(a));
@@ -780,9 +785,11 @@ async function openPicker(o) {
     const chipsInner = groups.length > 1 ? `<div class="pchips" role="tablist"><button class="pchip ${filt === 'All' ? 'on' : ''}" data-f="All">All <small>${ss.length}</small></button>${groups.map(gp => `<button class="pchip ${filt === gp.name ? 'on' : ''}" data-f="${esc(gp.name)}">${esc(gp.name)} <small>${gp.rows.length}</small></button>`).join('')}</div>` : '';
     const many = groups.length > 5;
     const chips = groups.length > 1 ? `<div class="pcbar"><button class="pcarr l" tabindex="-1" aria-label="Scroll left">‹</button>${chipsInner}<button class="pcarr r" tabindex="-1" aria-label="Scroll right">›</button>${many ? `<button class="pcmore ${ddOpen ? 'on' : ''}" title="Search all providers">All providers ▾</button>` : ''}</div>${ddOpen ? `<div class="pcdd"><input class="pcq" placeholder="Search ${groups.length} providers…" value="${esc(ddQ)}"><div class="pcl">${[{ name:'All', n:ss.length }, ...groups.map(gp => ({ name:gp.name, n:gp.rows.length }))].filter(x => !ddQ || x.name.toLowerCase().includes(ddQ.toLowerCase())).map(x => `<button class="pcli ${filt === x.name ? 'on' : ''}" data-f="${esc(x.name)}"><span>${esc(x.name)}</span><small>${x.n}</small></button>`).join('') || '<div class="pnote">No match</div>'}</div></div>` : ''}` : '';
-    html += [{ name:'', rows:groups.filter(gp => filt === 'All' || gp.name === filt).flatMap(gp => gp.rows).sort((a, b) => sScore(b) - sScore(a)) }].map(gp => gp.rows.map(s => {
+    const allRows = groups.filter(gp => filt === 'All' || gp.name === filt).flatMap(gp => gp.rows).sort((a, b) => sScore(b) - sScore(a)); moreLeft = allRows.length - shown;   // lazy: only the first rows are drawn, more are added while scrolling
+    html += [{ name:'', rows:allRows.slice(0, shown) }].map(gp => gp.rows.map(s => {
       const lines = String(s.title || 'Stream').split('\n').map(x => x.trim()).filter(Boolean), q = qualOf(s), sz = sizeOf(s);
       return `<div class="srow ${s.url ? '' : 'off'}" data-i="${s.i}"><span class="sq ${q ? 'q' + q.replace(/\W/g, '') : ''}">${esc(q || '·')}</span><div class="sm"><b>${esc(lines[0] || 'Stream')}</b>${lines[1] ? `<small>${esc(lines.slice(1).join(' · '))}</small>` : ''}${groups.length > 1 && filt === 'All' ? `<small class="sfrom">${esc(s.from)}</small>` : ''}</div><div class="stg">${tagsOf(s).map(t => `<i>${esc(t)}</i>`).join('')}${sz ? `<i class="sz">${esc(sz)}</i>` : ''}${s.torrent && s.infoHash && seedsOf(s) >= 0 ? `<i class="sd">${seedsOf(s)} seeders</i>` : ''}${s.url ? '' : s.torrent ? '<i class="sz">Torrent, needs 0.7.0</i>' : `<i class="sz" title="fields: ${esc(s.keys || '')}">No playable link</i>`}${s.url && hostBad(s.url) ? '<i class="sz">blocked recently</i>' : ''}${heavyFmt(s) ? '<i class="sz">may need conversion</i>' : ''}</div></div>`; }).join('')).join('');
+    if (moreLeft > 0) html += `<div class="pnote" id="pmore">${allRows.length} sources · the rest load as you scroll</div>`;
     if (!job.done) html += `<div class="pnote"><div class="spin" style="width:18px;height:18px;display:inline-block;vertical-align:middle;margin-right:8px"></div>Still asking more addons… ${ss.length ? ss.length + ' found so far' : ''}</div>`;
     else if (!ss.length) html += '<div class="pnote">No sources found.' + (job.errs.length ? '<br><small>' + [...new Set(job.errs.map(e => e.from + ': ' + e.msg))].slice(0, 6).map(esc).join('<br>') + '</small>' : ' Add a stream addon (Providers) or an M3U list.') + '</div>';
     else if (job.total) html += `<div class="pnote">${ss.length} sources · all addons answered in ${(job.total / 1000).toFixed(1)}s</div>`;
@@ -793,10 +800,11 @@ async function openPicker(o) {
       play(s.url, o.title, o.ctx, { torrent:!!(s.torrent && s.infoHash), headers:s.headers, notWebReady:s.notWebReady, from:s.from, label:alt(s).label, q:alt(s).q, alts:[...P.slice(k + 1), ...P.slice(0, k)].map(alt) }); };
     p.querySelectorAll('.srow[data-i]').forEach(r => r.onclick = () => run(ss[+r.dataset.i]));
     const bb = p.querySelector('[data-best]'); if (bb) bb.onclick = () => run(P[0]);
+    const pb = p.querySelector('.pbody'); if (pb) pb.onscroll = () => { if (moreLeft > 0 && pb.scrollTop + pb.clientHeight > pb.scrollHeight - 400) { shown += 80; paint.force = true; paint(); } };
     const rr = p.querySelector('[data-resume]'); if (rr) rr.onclick = () => play(re.url, re.title, re.ctx, { alts:P.map(alt) });
     if (job.done) job.subs.delete(later);
   };
-  const pick = f => { filt = f; ddOpen = false; ddQ = ''; paint.force = true; paint(); const a = p.querySelector('.pchip.on'); if (a) a.scrollIntoView({ inline:'center', block:'nearest' }); };
+  const pick = f => { filt = f; shown = 60; ddOpen = false; ddQ = ''; paint.force = true; paint(); const a = p.querySelector('.pchip.on'); if (a) a.scrollIntoView({ inline:'center', block:'nearest' }); };
   const wireChips = (cx0, focusF) => {
     p.querySelectorAll('.pchip,.pcli').forEach(b => b.onclick = () => pick(b.dataset.f));
     const sc = p.querySelector('.pchips'); if (!sc) return; const bar = sc.parentNode, L = bar.querySelector('.l'), R = bar.querySelector('.r');
@@ -820,7 +828,7 @@ async function openPicker(o) {
       q.onkeydown = e => { if (e.key === 'Enter') { const f = p.querySelector('.pcli'); if (f) pick(f.dataset.f); } else if (e.key === 'Escape') { e.stopPropagation(); ddOpen = false; paint.force = true; paint(); } else if (e.key === 'ArrowDown') { e.preventDefault(); const f = p.querySelector('.pcli'); if (f) f.focus(); } };
       p.querySelectorAll('.pcli').forEach(b => b.onkeydown = e => { const l = [...p.querySelectorAll('.pcli')], i = l.indexOf(b); if (e.key === 'ArrowDown') { e.preventDefault(); (l[i + 1] || b).focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); (i ? l[i - 1] : q).focus(); } }); }
   };
-  const later = () => { if (!timer) timer = setTimeout(paint, painted ? 120 : 0); };
+  const later = () => { if (!timer) timer = setTimeout(paint, painted ? (job.out.length > 300 ? 400 : 120) : 0); };
   p.innerHTML = shellHtml('<div class="spin"></div><div class="pnote">Asking your addons…</div>'); $('#pkx').onclick = closePicker;
   if (job.out.length || job.done) paint(); if (!job.done) { job.subs.add(later); }
 }

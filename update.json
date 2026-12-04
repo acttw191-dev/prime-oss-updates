@@ -1,78 +1,23 @@
 {
-  "version": "0.5.13",
-  "notes": "Player redesigned to match the Nuvio layout: top-right pills, title and source line bottom-left, slim seek bar, new loading screen with title logo and synopsis.",
-  "minShell": "0.5.0",
+  "version": "0.5.14",
+  "notes": "Player: full bottom control strip - video fit, playback speed, subtitles, audio track, sources, stream info",
+  "minShell": "0.0.0",
   "files": [
     {
-      "path": "admin.html",
-      "sha256": "adbf3335b0b36a4c5d88da68b6adc755d1f207fd53885d9ba984320dfe18f185",
-      "url": "files/admin.html"
-    },
-    {
       "path": "app.js",
-      "sha256": "456c1720471b353a58aac4368111e9e3c3ce7ac9348575dc798a7583c96c222f",
+      "sha256": "a1c8de680db07c8851c73df86f03c7c77434f61ace8102af02c0b6dd175b79ea",
       "url": "files/app.js"
     },
     {
       "path": "index.html",
-      "sha256": "727d04641ba4a643af4aea7b25e7dfd50f8f57e2294781e4e502ec23a8a4ea08",
+      "sha256": "f1f48f2d7a6c90668b1c4ca5edf74fa9563ff6b65945ef4d166a215c6bb70489",
       "url": "files/index.html"
     },
     {
-      "path": "logo-mark.svg",
-      "sha256": "883e715808164e272db9f2cd15301eece9249d8a7005bb745fc34c32857e4e95",
-      "url": "files/logo-mark.svg"
-    },
-    {
-      "path": "logo-mini-bare.svg",
-      "sha256": "46157547e324b6a54d5205756812bdc41207a00a1f6af2ecd86ff82d8aaf8a6d",
-      "url": "files/logo-mini-bare.svg"
-    },
-    {
-      "path": "logo-mini.svg",
-      "sha256": "dca5ee6268d9cc1086034ebf70c36837089d8f002a0eb67bff67ac562fd768af",
-      "url": "files/logo-mini.svg"
-    },
-    {
-      "path": "logo.svg",
-      "sha256": "d6afb2c240de0af7410646ae3ce1a69d67cc47f90f0fcd5abed12c5edcf85c38",
-      "url": "files/logo.svg"
-    },
-    {
-      "path": "meta.js",
-      "sha256": "1659df085920e8931a901af92155faaa3149a0a5cf91aec8799733133a223282",
-      "url": "files/meta.js"
-    },
-    {
-      "path": "playlist.js",
-      "sha256": "de0239f3446a2302ae62b6179658bfceb67358fb4906fa98c0dbdcaf564ba8c8",
-      "url": "files/playlist.js"
-    },
-    {
-      "path": "sample.m3u",
-      "sha256": "8c72f3310903542e2f0e42e504e36b704445edf6e0b2ce10f4107d5eea0398ab",
-      "url": "files/sample.m3u"
-    },
-    {
       "path": "style.css",
-      "sha256": "efef91d168baacd701aaba37fcf8e9315ea9110e90a8cda4c3e7a2697d239fd7",
+      "sha256": "59127fb5c48ef08f02d2f21d94ba29bf76a95c7ef952bd5655d54983946c5030",
       "url": "files/style.css"
-    },
-    {
-      "path": "vendor/hls.min.js",
-      "sha256": "cfc70cc9e9fc63d071919e087670abc760c8fd1bc889b88588026e4d22193bbe",
-      "url": "files/vendor/hls.min.js"
-    },
-    {
-      "path": "vendor/mpegts.min.js",
-      "sha256": "44d9080131b16bd63919f6f1e1023fd96921f1fcd529daf97e647a56f447756c",
-      "url": "files/vendor/mpegts.min.js"
-    },
-    {
-      "path": "server.js",
-      "sha256": "149758237a7c26d452eaaef9bb7acf8e3bbd7d71807ebb29df70b4404c27b8dc",
-      "url": "files/server.js"
     }
   ],
-  "sig": "y+ojfGGL13ImSm6qqOn6F1qAxWPBTcG1C8fVHuK2tL6St+8WvhVn1tyci3NKCbz6O1WOud3XDeKTJeUxJoceDg=="
+  "sig": "vBKQygNc1cf3KFcSSS6Hn1h6M3oYhMmUq8xE4CMnTTUYUSrk411qr0y1cMsYwJqHwX1MVxfuw4Ymv2EWpgnFCw=="
 }

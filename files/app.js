@@ -517,8 +517,8 @@ const VOLI = '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4z" class=
 function srtToVtt(t) { t = t.replace(/\r/g, '').replace(/^\uFEFF/, ''); if (/^WEBVTT/.test(t)) return t; return 'WEBVTT\n\n' + t.replace(/(\d+:\d+:\d+),(\d+)/g, '$1.$2'); }
 const closeMenus = () => document.querySelectorAll('.pmenu').forEach(m => m.classList.add('hidden')), menuOpen = () => !!document.querySelector('.pmenu:not(.hidden)');
 const srcLabel = (s, i) => (s.label || s.from || ('Source ' + (i + 1)));
-function drawQ() {
-  const m = $('#qmenu'); let h = '';
+function drawQ(m) {
+  m = m || $('#qmenu'); let h = '';
   if (hls && hls.levels && hls.levels.length > 1) {
     const lv = hls.levels.map((l, i) => ({ i, h: l.height || 0, b: l.bitrate || 0 })).sort((p, q) => q.h - p.h || q.b - p.b);
     h += `<div class="ccm-h">Quality</div><div class="ccm-i ${hls.autoLevelEnabled ? 'on' : ''}" data-l="-1">Auto${hls.autoLevelEnabled && hls.currentLevel >= 0 && hls.levels[hls.currentLevel] ? ` <small>${hls.levels[hls.currentLevel].height || ''}p now</small>` : ''}</div>` +
@@ -526,7 +526,7 @@ function drawQ() {
   }
   if (chain.length > 1) h += `<div class="ccm-h">Sources · same title</div>` + chain.map((s, i) => `<div class="ccm-i ${i === chainI ? 'on' : ''}" data-s="${i}">${esc(srcLabel(s, i))}${s.q ? ` <small>${esc(s.q)}</small>` : ''}</div>`).join('');
   if (!h) h = '<div class="ccm-h">Quality</div><div class="ccm-i">Only one source and no quality levels for this stream.</div>';
-  m.innerHTML = h;
+  m.innerHTML = h; m.dataset.q = '1';
   m.querySelectorAll('.ccm-i').forEach(e => e.onclick = ev => { ev.stopPropagation();
     if (e.dataset.l !== undefined) { hls.currentLevel = +e.dataset.l; toast(+e.dataset.l < 0 ? 'Quality: Auto' : 'Quality: ' + (hls.levels[+e.dataset.l].height || '') + 'p'); }
     else if (e.dataset.s !== undefined && +e.dataset.s !== chainI) { const at = T(); toast('Switching to ' + srcLabel(chain[+e.dataset.s], +e.dataset.s) + '…'); startSource(+e.dataset.s, at > 5 ? at : 0); }
@@ -560,19 +560,27 @@ function audioList() {
     if (v.audioTracks && v.audioTracks.length > 1) return { items: [...v.audioTracks].map((t, i) => ({ label: t.label || t.language || 'Track ' + (i + 1), on: t.enabled })), set: i => { for (let k = 0; k < v.audioTracks.length; k++) v.audioTracks[k].enabled = k === i; } };
   } catch {} return null;
 }
-function drawCC() {
+function renderTrackMenu(m, kind) {
   const tt = [...V().textTracks].filter(t => t.kind === 'subtitles' || t.kind === 'captions'), cur = tt.find(t => t.mode === 'showing');
-  const au = audioList();
-  $('#ccmenu').innerHTML = (au ? `<div class="ccm-h">Audio</div>` + au.items.map((t, i) => `<div class="ccm-i ${t.on ? 'on' : ''}" data-a="${i}">${esc(t.label)}</div>`).join('') : '') + `<div class="ccm-h">Subtitles</div><div class="ccm-i ${!cur ? 'on' : ''}" data-i="-1">Off</div>` + tt.map((t, i) => `<div class="ccm-i ${t === cur ? 'on' : ''}" data-i="${i}">${esc(t.label || t.language || 'Track ' + (i + 1))}</div>`).join('') +
+  const au = audioList(); let h = '';
+  if (kind !== 'subs') h += (au ? `<div class="ccm-h">Audio</div>` + au.items.map((t, i) => `<div class="ccm-i ${t.on ? 'on' : ''}" data-a="${i}">${esc(t.label)}</div>`).join('') : (kind === 'audio' ? '<div class="ccm-h">Audio</div><div class="ccm-i">This stream has one audio track.</div>' : ''));
+  if (kind !== 'audio') h += `<div class="ccm-h">Subtitles</div><div class="ccm-i ${!cur ? 'on' : ''}" data-i="-1">Off</div>` + tt.map((t, i) => `<div class="ccm-i ${t === cur ? 'on' : ''}" data-i="${i}">${esc(t.label || t.language || 'Track ' + (i + 1))}</div>`).join('') +
     pendingSubs.filter(s => !s.loaded).map((s, i) => `<div class="ccm-i" data-p="${pendingSubs.indexOf(s)}">${esc(s.label)}</div>`).join('') +
     `<div class="ccm-i act" data-act="file">+ Load subtitle file…</div>` + (curCtx && curCtx.id ? `<div class="ccm-i act" data-act="find">↻ Search addon subtitles</div>` : '');
-  $('#ccmenu').querySelectorAll('.ccm-i').forEach(e => e.onclick = async ev => { ev.stopPropagation();
+  m.innerHTML = h;
+  m.querySelectorAll('.ccm-i').forEach(e => e.onclick = async ev => { ev.stopPropagation();
     if (e.dataset.a !== undefined) { au.set(+e.dataset.a); drawCC(); closeMenus(); return showUI(); }
     if (e.dataset.act === 'file') return $('#subfile').click();
     if (e.dataset.act === 'find') return loadAddonSubs(true);
-    if (e.dataset.p !== undefined) { const s = pendingSubs[+e.dataset.p]; e.textContent = 'Loading…'; try { const t = await (await fetch(px(s.url))).text(); s.loaded = true; addTrack(s.label, s.lang, srtToVtt(t), true); } catch { toast('Could not load that subtitle'); } $('#ccmenu').classList.add('hidden'); return showUI(); }
-    const i = +e.dataset.i; tt.forEach((t, k) => t.mode = k === i ? 'showing' : 'disabled'); drawCC(); $('#ccmenu').classList.add('hidden'); showUI(); });
-  $('#pcc').classList.toggle('on', !!cur);
+    if (e.dataset.p !== undefined) { const s = pendingSubs[+e.dataset.p]; e.textContent = 'Loading…'; try { const t = await (await fetch(px(s.url))).text(); s.loaded = true; addTrack(s.label, s.lang, srtToVtt(t), true); } catch { toast('Could not load that subtitle'); } closeMenus(); return showUI(); }
+    const i = +e.dataset.i; tt.forEach((t, k) => t.mode = k === i ? 'showing' : 'disabled'); drawCC(); closeMenus(); showUI(); });
+}
+function drawCC() {
+  renderTrackMenu($('#ccmenu'), 'all');
+  const sm = $('#submenu'); if (sm) renderTrackMenu(sm, 'subs');
+  const am = $('#amenu'); if (am) renderTrackMenu(am, 'audio');
+  const cur = [...V().textTracks].filter(t => t.kind === 'subtitles' || t.kind === 'captions').find(t => t.mode === 'showing');
+  $('#pcc').classList.toggle('on', !!cur); const c2 = $('#pcc2'); if (c2) c2.classList.toggle('on', !!cur);
 }
 async function loadAddonSubs(manual) {
   if (!curCtx || !curCtx.id) return; const all = [];
@@ -583,7 +591,7 @@ async function loadAddonSubs(manual) {
   pendingSubs = all.slice(0, 40); if (manual) toast(all.length ? all.length + ' subtitles found' : 'No subtitles from your addons');
   drawCC();
 }
-$('#subfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; addTrack(f.name, 'en', srtToVtt(await f.text()), true); toast('Subtitles loaded'); e.target.value = ''; $('#ccmenu').classList.add('hidden'); };
+$('#subfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; addTrack(f.name, 'en', srtToVtt(await f.text()), true); toast('Subtitles loaded'); e.target.value = ''; closeMenus(); };
 const pkey = () => curCtx && curCtx.id ? curCtx.id : curUrl;
 let curUrl = '', lastSave = 0;
 function saveProg(force, done) {
@@ -781,7 +789,28 @@ async function openPicker(o) {
   $('#pback').onclick = closePlayer; $('#pplay').onclick = $('#pplay2').onclick = toggle; $('#pm10').onclick = $('#pm10b').onclick = () => seek(-10); $('#pp10').onclick = $('#pp10b').onclick = () => seek(10);
   $('#pfs').onclick = fullscreen; $('#pvol').onclick = () => { v.muted = !v.muted; }; $('#pvr').oninput = e => { v.volume = +e.target.value; v.muted = false; };
   $('#pcc').onclick = e => { e.stopPropagation(); const was = $('#ccmenu').classList.contains('hidden'); closeMenus(); if (was) { drawCC(); $('#ccmenu').classList.remove('hidden'); } showUI(); };
-  $('#pq').onclick = e => { e.stopPropagation(); const was = $('#qmenu').classList.contains('hidden'); closeMenus(); if (was) { drawQ(); $('#qmenu').classList.remove('hidden'); } showUI(); };
+  $('#pq').onclick = e => { e.stopPropagation(); const was = $('#qmenu').classList.contains('hidden'); closeMenus(); if (was) { drawQ($('#qmenu')); $('#qmenu').classList.remove('hidden'); } showUI(); };
+  const menuBtn = (bid, mid, draw) => { $(bid).onclick = e => { e.stopPropagation(); const m = $(mid), was = m.classList.contains('hidden'); closeMenus(); if (was) { draw(m); m.classList.remove('hidden'); } showUI(); }; };
+  const FITS = ['contain', 'cover', 'fill']; let fitI = 0;
+  $('#paspect').onclick = () => { fitI = (fitI + 1) % FITS.length; V().style.objectFit = FITS[fitI]; toast('Video fit: ' + FITS[fitI]); showUI(); };
+  const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  menuBtn('#pspeed', '#spmenu', m => { m.innerHTML = `<div class="ccm-h">Playback speed</div>` + RATES.map(r => `<div class="ccm-i ${V().playbackRate === r ? 'on' : ''}" data-r="${r}">${r === 1 ? 'Normal' : r + '×'}</div>`).join('');
+    m.querySelectorAll('.ccm-i').forEach(e => e.onclick = ev => { ev.stopPropagation(); V().playbackRate = +e.dataset.r; toast('Speed: ' + (+e.dataset.r === 1 ? 'normal' : e.dataset.r + '×')); closeMenus(); showUI(); }); });
+  menuBtn('#pcc2', '#submenu', () => drawCC());
+  menuBtn('#paudio', '#amenu', () => drawCC());
+  menuBtn('#pcloud', '#qmenu2', m => drawQ(m));
+  menuBtn('#pinfo', '#imenu', m => {
+    const v = V(), s = curSrc || {}, rows = [['Title', $('#ptitle').textContent]];
+    if (s.from) rows.push(['Provider', s.from]);
+    if (s.label) rows.push(['Source', s.label]);
+    if (s.q) rows.push(['Quality', s.q]);
+    if (v.videoWidth) rows.push(['Resolution', v.videoWidth + ' × ' + v.videoHeight]);
+    rows.push(['Engine', tcOn ? 'compatibility (transcoding)' : ((att[attI] && att[attI].label) || 'direct')]);
+    if (chain.length > 1) rows.push(['Source slot', (chainI + 1) + ' of ' + chain.length]);
+    try { rows.push(['Host', new URL(s.url || curUrl).hostname]); } catch {}
+    const d = D(); if (d && isFinite(d)) rows.push(['Duration', fmt(d)]);
+    if (curSrc && curSrc.live) rows.push(['Mode', 'Live TV']);
+    m.innerHTML = '<div class="ccm-h">Stream info</div>' + rows.map(r => `<div class="irow"><small>${esc(r[0])}</small><b>${esc(r[1])}</b></div>`).join(''); });
   $('#pnext').onclick = () => { if (seriesNav.nx && curSeries) curSeries.go(seriesNav.nx); };
   $('#peps').onclick = () => { if (curSeries) curSeries.open(); };
   const bar = $('#pbar'), at = e => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
@@ -795,7 +824,7 @@ document.addEventListener('keydown', e => {
   if (e.key === '/' && !open && document.activeElement !== $('#search')) { e.preventDefault(); go('search'); return; }
   if (!open) return; showUI();
   const k = e.key.toLowerCase();
-  if (k === ' ' || k === 'k') { e.preventDefault(); toggle(); } else if (k === 'n' && seriesNav.nx && curSeries) curSeries.go(seriesNav.nx); else if (k === 'q') $('#pq').click(); else if (k === 'j') seek(-10); else if (k === 'l') seek(10);
+  if (k === ' ' || k === 'k') { e.preventDefault(); toggle(); } else if (k === 'n' && seriesNav.nx && curSeries) curSeries.go(seriesNav.nx); else if (k === 'q') $('#pq').click(); else if (k === 'i') $('#pinfo').click(); else if (k === 'j') seek(-10); else if (k === 'l') seek(10);
   else if (e.key === 'ArrowRight') { e.preventDefault(); seek(10); } else if (e.key === 'ArrowLeft') { e.preventDefault(); seek(-10); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); v.volume = Math.min(1, v.volume + .1); $('#pvr').value = v.volume; } else if (e.key === 'ArrowDown') { e.preventDefault(); v.volume = Math.max(0, v.volume - .1); $('#pvr').value = v.volume; }
   else if (k === 'm') v.muted = !v.muted; else if (k === 'f') fullscreen();

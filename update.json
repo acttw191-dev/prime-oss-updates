@@ -1,23 +1,13 @@
 {
-  "version": "0.5.14",
-  "notes": "Player: full bottom control strip - video fit, playback speed, subtitles, audio track, sources, stream info",
+  "version": "0.5.15",
+  "notes": "Player: exact Nuvio control positions and spacing - icons packed left after the round play button, volume and time far right, measured sizes and gaps, circular top pills, dimmer loading backdrop",
   "minShell": "0.0.0",
   "files": [
     {
-      "path": "app.js",
-      "sha256": "a1c8de680db07c8851c73df86f03c7c77434f61ace8102af02c0b6dd175b79ea",
-      "url": "files/app.js"
-    },
-    {
-      "path": "index.html",
-      "sha256": "f1f48f2d7a6c90668b1c4ca5edf74fa9563ff6b65945ef4d166a215c6bb70489",
-      "url": "files/index.html"
-    },
-    {
       "path": "style.css",
-      "sha256": "59127fb5c48ef08f02d2f21d94ba29bf76a95c7ef952bd5655d54983946c5030",
+      "sha256": "b42d3f50da09b9d7ff75d01813e33156b0080e7a5073420740ce54765b966e15",
       "url": "files/style.css"
     }
   ],
-  "sig": "vBKQygNc1cf3KFcSSS6Hn1h6M3oYhMmUq8xE4CMnTTUYUSrk411qr0y1cMsYwJqHwX1MVxfuw4Ymv2EWpgnFCw=="
+  "sig": "GOk4ZNpb/foYDUV2/CnHnXLR0ZHdo0f4fk7WGiuBNLQY1SG6gEdXtX4OsAMArCR93PL16N6hp9J3Xm0WlqKYDw=="
 }

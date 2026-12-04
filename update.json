@@ -1,6 +1,6 @@
 {
-  "version": "0.7.0",
-  "notes": "Torrent streaming (Torrentio and other torrent addons) with seeders shown, in the 0.7.0 full build. Source picker chips, friendlier failover.",
+  "version": "0.7.1",
+  "notes": "Source picker: provider chips now scroll with the mouse wheel, drag, arrow buttons and keyboard arrows, with edge fades and an All providers search list.",
   "minShell": "0.0.0",
   "files": [
     {
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "da7aab05049974ef06ca47f9a2378912b688f5a82aa0834506dc2a09d845eda0",
+      "sha256": "56ac08937746a82e35389cccb9141a2fdbc9ee2911c6c0ae7e7b216538181f49",
       "url": "files/app.js"
     },
     {
@@ -55,7 +55,7 @@
     },
     {
       "path": "style.css",
-      "sha256": "6c6a18713057c5bc10144983b70e869810278da6547a15520726e4ef812e7060",
+      "sha256": "6fbc11c6c911e256c34929bb116c7e68be7b3fff32d963a24373761e22c4cd4d",
       "url": "files/style.css"
     },
     {
@@ -74,5 +74,5 @@
       "url": "files/server.js"
     }
   ],
-  "sig": "hEV16TitfRKayo8CmjEnUI5jyYpn+gfAaipp/hqfDqY6C1b1gLaRuSqNyib0iGtJKTMiG/86WkGVX+8O0HLNBw=="
+  "sig": "YcTPg/174yD3kiTrhCBanL4JgzZS7VkXPPWzIO7xOk2bDnEPkvmb6YrZ6PoQ5z3ejPBVGWE7cobFsJy2Ufx+DQ=="
 }

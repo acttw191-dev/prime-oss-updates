@@ -429,3 +429,10 @@ body[data-route=pl] #view{padding-top:44px}
 
 /* v0.5.15c: loading backdrop dimmed like the reference */
 #pload .plshade{background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.42) 45%,rgba(0,0,0,.92))}
+
+/* v0.6.2 source picker: provider chips on top, one flat list below */
+.pchips{display:flex;gap:8px;overflow-x:auto;padding:4px 18px 12px;flex:none}.pchips::-webkit-scrollbar{height:0}
+.pchip{flex:none;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#ddd;border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:.15s}
+.pchip small{margin-left:6px;opacity:.7;font-weight:700}.pchip:hover{background:rgba(255,255,255,.14)}
+.pchip.on{background:#fff;color:#000;border-color:#fff}.pchip.on small{opacity:.6}
+.sfrom{color:#8f8fa8!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}

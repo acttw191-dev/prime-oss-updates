@@ -1,16 +1,11 @@
 {
-  "version": "0.6.0",
-  "notes": "Probe-first conversion for HEVC/MKV/AC3/DTS sources, hardware decode with silent CPU fallback.",
+  "version": "0.6.1",
+  "notes": "Fix: adding an addon URL with a configuration in the path (token) no longer fails with 'not a valid addon manifest URL'. Clearer message when a manifest really cannot be read.",
   "minShell": "0.0.0",
   "files": [
     {
-      "path": "admin.html",
-      "sha256": "adbf3335b0b36a4c5d88da68b6adc755d1f207fd53885d9ba984320dfe18f185",
-      "url": "files/admin.html"
-    },
-    {
       "path": "app.js",
-      "sha256": "15a4fafe5185ef63fa85d380d396c4bea67b123cc54d6a67b868aac06d81ac4e",
+      "sha256": "129af631cd9be358c2de5c4494cf20ec25097a33089389fd9b79917b702558bb",
       "url": "files/app.js"
     },
     {
@@ -19,60 +14,10 @@
       "url": "files/index.html"
     },
     {
-      "path": "logo-mark.svg",
-      "sha256": "883e715808164e272db9f2cd15301eece9249d8a7005bb745fc34c32857e4e95",
-      "url": "files/logo-mark.svg"
-    },
-    {
-      "path": "logo-mini-bare.svg",
-      "sha256": "46157547e324b6a54d5205756812bdc41207a00a1f6af2ecd86ff82d8aaf8a6d",
-      "url": "files/logo-mini-bare.svg"
-    },
-    {
-      "path": "logo-mini.svg",
-      "sha256": "dca5ee6268d9cc1086034ebf70c36837089d8f002a0eb67bff67ac562fd768af",
-      "url": "files/logo-mini.svg"
-    },
-    {
-      "path": "logo.svg",
-      "sha256": "d6afb2c240de0af7410646ae3ce1a69d67cc47f90f0fcd5abed12c5edcf85c38",
-      "url": "files/logo.svg"
-    },
-    {
-      "path": "meta.js",
-      "sha256": "1659df085920e8931a901af92155faaa3149a0a5cf91aec8799733133a223282",
-      "url": "files/meta.js"
-    },
-    {
-      "path": "playlist.js",
-      "sha256": "de0239f3446a2302ae62b6179658bfceb67358fb4906fa98c0dbdcaf564ba8c8",
-      "url": "files/playlist.js"
-    },
-    {
-      "path": "sample.m3u",
-      "sha256": "8c72f3310903542e2f0e42e504e36b704445edf6e0b2ce10f4107d5eea0398ab",
-      "url": "files/sample.m3u"
-    },
-    {
       "path": "style.css",
       "sha256": "13c83d241074502f6e50a84f1498c3e905327e32d7dfb059e58e2f4a61576656",
       "url": "files/style.css"
-    },
-    {
-      "path": "vendor/hls.min.js",
-      "sha256": "cfc70cc9e9fc63d071919e087670abc760c8fd1bc889b88588026e4d22193bbe",
-      "url": "files/vendor/hls.min.js"
-    },
-    {
-      "path": "vendor/mpegts.min.js",
-      "sha256": "44d9080131b16bd63919f6f1e1023fd96921f1fcd529daf97e647a56f447756c",
-      "url": "files/vendor/mpegts.min.js"
-    },
-    {
-      "path": "server.js",
-      "sha256": "c888693f3384171382d924fd1f984344a0e91d608d81c98c78a5606157940faa",
-      "url": "files/server.js"
     }
   ],
-  "sig": "hI0gvs6wdZZhGVZ6aUrJSt+Fep8t4kjyC7DrriHUBMs6JsE7mblSvLSjpYQuIZ/HpVRxndpk8dsqgIlA34L2AQ=="
+  "sig": "PTaDR0vE5R1PedRRM2tVh6pZbgWS0RSwwfX3FBt/mW0J8kvYiLWCd0hj2Ti4dZ0U6f4V63U0aSOSHX2N09W2CQ=="
 }

@@ -1,6 +1,6 @@
 {
-  "version": "0.5.12",
-  "notes": "New logo everywhere: title bar, sidebar avatar and About page now use the new OSS mark.",
+  "version": "0.5.13",
+  "notes": "Player redesigned to match the Nuvio layout: top-right pills, title and source line bottom-left, slim seek bar, new loading screen with title logo and synopsis.",
   "minShell": "0.5.0",
   "files": [
     {
@@ -10,12 +10,12 @@
     },
     {
       "path": "app.js",
-      "sha256": "df3b9579803073f677df7cac8dca39b9eb3f0041cfd6e6c3ebb228a53ac0a42e",
+      "sha256": "456c1720471b353a58aac4368111e9e3c3ce7ac9348575dc798a7583c96c222f",
       "url": "files/app.js"
     },
     {
       "path": "index.html",
-      "sha256": "b759b3392c9fd4b126d19ebbb684dd45c3dda8341ea1c0d5dca067ee75ea94ff",
+      "sha256": "727d04641ba4a643af4aea7b25e7dfd50f8f57e2294781e4e502ec23a8a4ea08",
       "url": "files/index.html"
     },
     {
@@ -55,7 +55,7 @@
     },
     {
       "path": "style.css",
-      "sha256": "0486de686a415a50215782a15962aafa87380ad8a0b4c46a85914de8d3eab539",
+      "sha256": "efef91d168baacd701aaba37fcf8e9315ea9110e90a8cda4c3e7a2697d239fd7",
       "url": "files/style.css"
     },
     {
@@ -74,5 +74,5 @@
       "url": "files/server.js"
     }
   ],
-  "sig": "GFupIRbbf7Su+3y5Owwt79Bl+7fp1eRRE+o97NyhvSa/vUbAIEjQ6DQ+3SttE6p8NLCBiQnEGDx2Ok01fLJ7Ag=="
+  "sig": "y+ojfGGL13ImSm6qqOn6F1qAxWPBTcG1C8fVHuK2tL6St+8WvhVn1tyci3NKCbz6O1WOud3XDeKTJeUxJoceDg=="
 }

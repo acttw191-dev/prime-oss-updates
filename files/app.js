@@ -539,7 +539,8 @@ function seriesNav() {
   $('#pnext').classList.toggle('hidden', !nx); $('#pnext').title = nx ? `Next episode · S${nx.season}:E${nx.episode || '?'}` : ''; seriesNav.nx = nx;
 }
 function showUI() { $('#player').classList.remove('idle'); clearTimeout(hideT); if (!V().paused && !menuOpen()) hideT = setTimeout(() => $('#player').classList.add('idle'), 2800); }
-function syncUI() { const v = V(); $('#pplay').innerHTML = $('#pplay2').innerHTML = v.paused ? PLAY : PAUSE; $('#pvol').innerHTML = v.muted || v.volume === 0 ? MUTEI : VOLI;
+function syncUI() { const v = V(); $('#player').classList.toggle('paused', v.paused); $('#pplay').innerHTML = $('#pplay2').innerHTML = v.paused ? PLAY : PAUSE; $('#pvol').innerHTML = v.muted || v.volume === 0 ? MUTEI : VOLI;
+  const vr = $('#pvr'), vp = Math.round((v.muted ? 0 : v.volume) * 100); vr.style.background = `linear-gradient(90deg,#8b5cff,#ff4fa3 ${vp}%,rgba(255,255,255,.22) ${vp}%)`;
   const d = (D() && isFinite(D())) ? D() : 0, c = T() || 0, p = d ? c / d * 100 : 0; $('#pprog').style.width = p + '%'; $('#pknob').style.left = p + '%'; $('#ptime').textContent = d ? fmt(c) + ' / ' + fmt(d) : (curSrc && curSrc.live ? '● LIVE' : fmt(c));
   if (v.buffered.length && d) $('#pbuffered').style.width = ((tcOn ? tcOff : 0) + v.buffered.end(v.buffered.length - 1)) / d * 100 + '%'; }
 const seek = dt => { if (curSrc && curSrc.live) return; setT(T() + dt); showUI(); flash(dt > 0 ? '+10s' : '-10s'); };
@@ -608,7 +609,8 @@ const sniffWhy = sn => sn.error ? (/timeout/.test(sn.error) ? 'the host did not 
   : sn.kind === 'html' ? 'the link opens a web page, not a video' : sn.kind === 'json' ? 'the link returns data, not a video' : sn.status >= 400 ? 'HTTP ' + sn.status : '';
 const guessKind = (u, live) => /\.m3u8(\?|$)/i.test(u) ? 'hls' : /\.ts(\?|$)/i.test(u) ? 'ts' : /\.(mp4|m4v|webm)(\?|$)/i.test(u) ? 'mp4' : /\.mkv(\?|$)/i.test(u) ? 'mkv' : /\.(avi|flv)(\?|$)/i.test(u) ? 'avi' : live ? 'ts' : 'unknown';
 const softErr = sn => sn.error && !/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|not an http/.test(sn.error); // a timeout or reset is "unknown", not a verdict
-const perrShow = t => { const e = $('#perr'); e.textContent = t; e.style.display = 'block'; $('#pbuf').classList.add('hidden'); };
+const ploadHide = () => { const p = $('#pload'); if (p) p.classList.add('hidden'); $('#player').classList.remove('loading'); };
+const perrShow = t => { const e = $('#perr'); e.textContent = t; e.style.display = 'block'; $('#pbuf').classList.add('hidden'); ploadHide(); };
 const bufShow = on => { $('#pbuf').classList.toggle('hidden', !on); $('#player').classList.toggle('buffering', !!on); };
 function engineOff() { clearTimeout(wd); clearTimeout(awd); try { hls?.destroy(); } catch {} hls = null; try { mpg?.destroy(); } catch {} mpg = null; const v = V(); v.onerror = null; v.onloadedmetadata = null; v.onloadeddata = null; v.onplaying = null; }
 function tcUrl(s, ss, vc) { return '/api/transcode?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '') + (s.ua && s.ua !== 'chrome' ? '&ua=' + encodeURIComponent(s.ua) : '') + '&ss=' + Math.floor(ss) + (vc ? '&vc=copy' : '') + (s.live ? '&live=1' : ''); }
@@ -673,13 +675,13 @@ async function runAttempt() {
     if (pr.error && !pr.v && !s.live) return fail(pr.error.replace(/^\d+ /, 'host says ') + ' (no readable video)');
     const copy = !s.live && pr.v === 'h264' && !pr.v10; tcOn = true; tcOff = at > 10 ? at : 0; tcDur = pr.duration || 0; tcBuild = ss => tcUrl(s, ss, copy);
     v.onerror = () => fail(mediaWhy(v.error) + (s.codecs ? ` [${s.codecs}]` : ''));
-    v.onloadeddata = () => { s.started = true; clearTimeout(wd); bufShow(false); $('#pstat').classList.add('hidden'); };
+    v.onloadeddata = () => { s.started = true; clearTimeout(wd); bufShow(false); $('#pstat').classList.add('hidden'); ploadHide(); };
     wd = setTimeout(() => fail('no data after 45 s' + (s.codecs ? ` [${s.codecs}]` : '')), 45000);
     v.src = tcBuild(tcOff); v.play().catch(() => {}); syncUI(); return;
   }
   v.onerror = () => fail(mediaWhy(v.error));
   v.onloadedmetadata = () => { if (at > 10 && isFinite(v.duration) && v.duration > 60 && at < v.duration - 30 && !s.live) { v.currentTime = at; toast('Resumed at ' + fmt(at)); } };
-  v.onloadeddata = () => { s.started = true; clearTimeout(wd); bufShow(false); $('#pstat').classList.add('hidden'); };
+  v.onloadeddata = () => { s.started = true; clearTimeout(wd); bufShow(false); $('#pstat').classList.add('hidden'); ploadHide(); };
   v.onplaying = () => { if (my !== tryGen) return; v.onplaying = null; clearTimeout(awd); awd = setTimeout(() => audioCheck(my), 3500); };
   wd = setTimeout(() => fail('no data after ' + (s.live ? 12 : 25) + ' s' + (s.hostSlow ? ' (the host does not answer)' : '')), s.live ? 12000 : 25000);
   if (a.m === 'hls') {
@@ -711,11 +713,21 @@ function play(url, title, ctx, opts) {
   chain = [{ url, headers: opts.headers, notWebReady: opts.notWebReady, from: opts.from, label: opts.label, q: opts.q, live: !!(ctx && ctx.type === 'tv') }, ...(opts.alts || [])]; nextSource.log = [];
   curCtx = ctx || null; curUrl = url; lastSave = 0;
   const saved = prog[pkey()]; const at = saved && !saved.done && saved.time > 10 ? saved.time : 0;
-  $('#player').classList.remove('hidden'); $('#ptitle').textContent = title; $('#perr').style.display = 'none';
+  $('#player').classList.remove('hidden'); $('#player').classList.add('loading'); $('#ptitle').textContent = title; $('#perr').style.display = 'none';
+  const pbg = ctx && (ctx.background || ctx.poster); $('#pload .plbg').style.backgroundImage = pbg ? `url("${String(pbg).replace(/["\\]/g, '')}")` : 'none';
+  const plg = ctx && ctx.logo, li = $('#pllogo'), lt = $('#pltitle');
+  lt.textContent = title;
+  if (plg) { li.src = plg; li.classList.remove('hidden'); lt.classList.add('hidden'); li.onerror = () => { li.classList.add('hidden'); lt.classList.remove('hidden'); }; }
+  else { li.classList.add('hidden'); lt.classList.remove('hidden'); }
+  $('#plfrom').textContent = opts.from || '';
+  $('#pldesc').textContent = String((ctx && ctx.description) || '').slice(0, 300);
+  $('#pload').classList.remove('hidden');
+  const pmeta = []; if (opts.from) pmeta.push(`<i class="bd"></i><b>${esc(opts.from)}</b>`); if (opts.q) pmeta.push(`<i class="qd"></i>${esc(opts.q)}`); if (opts.label) pmeta.push(`<span>${esc(opts.label)}</span>`);
+  $('#psub').innerHTML = pmeta.join('<span class="sep">\u2022</span>');
   v.querySelectorAll('track').forEach(t => t.remove()); blobUrls.forEach(URL.revokeObjectURL); blobUrls = []; pendingSubs = []; closeMenus(); seriesNav();
   drawCC(); syncUI(); showUI(); startSource(0, at); setTimeout(() => loadAddonSubs(false), 600);
 }
-function closePlayer() { const v = V(); saveProg(true); runGen++; tryGen++; engineOff(); v.pause(); v.removeAttribute('src'); v.load(); v.querySelectorAll('track').forEach(t => t.remove()); tcOn = false; if (document.fullscreenElement) document.exitFullscreen(); $('#pstat').classList.add('hidden'); $('#player').classList.remove('live', 'buffering'); $('#player').classList.add('hidden'); }
+function closePlayer() { const v = V(); saveProg(true); runGen++; tryGen++; engineOff(); v.pause(); v.removeAttribute('src'); v.load(); v.querySelectorAll('track').forEach(t => t.remove()); tcOn = false; if (document.fullscreenElement) document.exitFullscreen(); ploadHide(); $('#pstat').classList.add('hidden'); $('#player').classList.remove('live', 'buffering'); $('#player').classList.add('hidden'); }
 
 /* ---------- source picker ---------- */
 let pickGen = 0;

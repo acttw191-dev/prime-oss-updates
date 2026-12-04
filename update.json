@@ -1,6 +1,6 @@
 {
-  "version": "0.5.15",
-  "notes": "Player: exact Nuvio control positions and spacing - icons packed left after the round play button, volume and time far right, measured sizes and gaps, circular top pills, dimmer loading backdrop",
+  "version": "0.5.16",
+  "notes": "Fix: details page Play button (and hero, settings buttons) restored to pill style - the player pill styles no longer leak outside the player",
   "minShell": "0.0.0",
   "files": [
     {
@@ -15,9 +15,9 @@
     },
     {
       "path": "style.css",
-      "sha256": "b42d3f50da09b9d7ff75d01813e33156b0080e7a5073420740ce54765b966e15",
+      "sha256": "13c83d241074502f6e50a84f1498c3e905327e32d7dfb059e58e2f4a61576656",
       "url": "files/style.css"
     }
   ],
-  "sig": "U6yDyDBb4ee8C6G/fenJZ6z4TM0H9LIOX8irkGm5939DMcjxroYW2cdU1k1S6rVObE9zN8aAHaZEelXJn3+sDw=="
+  "sig": "SNwXgC0j97ZTsJbBBVGgPg0Q1g26P5sVZwoWgNaUGMdSh8le4R941B4dS4a1l44ED949HKAsiYm6fNjVS6ZyAQ=="
 }

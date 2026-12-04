@@ -1,0 +1,58 @@
+{
+  "version": "0.5.10",
+  "notes": "About: Check for updates button. Contact: WhatsApp.",
+  "minShell": "0.5.0",
+  "files": [
+    {
+      "path": "admin.html",
+      "sha256": "adbf3335b0b36a4c5d88da68b6adc755d1f207fd53885d9ba984320dfe18f185",
+      "url": "files/admin.html"
+    },
+    {
+      "path": "app.js",
+      "sha256": "db14a245a4b0f5f99c0468dd8b0c8f369517c297838d77cfdae7e59e6647c1bb",
+      "url": "files/app.js"
+    },
+    {
+      "path": "index.html",
+      "sha256": "516a47dd5a8cb3f533be1415bc4339035319b3e4054282d67b89d8880eadf052",
+      "url": "files/index.html"
+    },
+    {
+      "path": "meta.js",
+      "sha256": "1659df085920e8931a901af92155faaa3149a0a5cf91aec8799733133a223282",
+      "url": "files/meta.js"
+    },
+    {
+      "path": "playlist.js",
+      "sha256": "de0239f3446a2302ae62b6179658bfceb67358fb4906fa98c0dbdcaf564ba8c8",
+      "url": "files/playlist.js"
+    },
+    {
+      "path": "sample.m3u",
+      "sha256": "8c72f3310903542e2f0e42e504e36b704445edf6e0b2ce10f4107d5eea0398ab",
+      "url": "files/sample.m3u"
+    },
+    {
+      "path": "style.css",
+      "sha256": "0486de686a415a50215782a15962aafa87380ad8a0b4c46a85914de8d3eab539",
+      "url": "files/style.css"
+    },
+    {
+      "path": "vendor/hls.min.js",
+      "sha256": "cfc70cc9e9fc63d071919e087670abc760c8fd1bc889b88588026e4d22193bbe",
+      "url": "files/vendor/hls.min.js"
+    },
+    {
+      "path": "vendor/mpegts.min.js",
+      "sha256": "44d9080131b16bd63919f6f1e1023fd96921f1fcd529daf97e647a56f447756c",
+      "url": "files/vendor/mpegts.min.js"
+    },
+    {
+      "path": "server.js",
+      "sha256": "149758237a7c26d452eaaef9bb7acf8e3bbd7d71807ebb29df70b4404c27b8dc",
+      "url": "files/server.js"
+    }
+  ],
+  "sig": "38qW5RPHDZHsdCK6hOZKwvrc80P/ZTFLD4TZTa7v1p+9jEllPWM4MXr53qBD+2t/hGIOKEbOoKPhtJ7lYWJ6Bw=="
+}

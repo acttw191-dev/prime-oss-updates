@@ -1,11 +1,11 @@
 {
-  "version": "0.6.1",
-  "notes": "Fix: adding an addon URL with a configuration in the path (token) no longer fails with 'not a valid addon manifest URL'. Clearer message when a manifest really cannot be read.",
+  "version": "0.6.2",
+  "notes": "Source picker: provider chips on top with one flat list below. Clearer labels for torrent and unplayable streams.",
   "minShell": "0.0.0",
   "files": [
     {
       "path": "app.js",
-      "sha256": "129af631cd9be358c2de5c4494cf20ec25097a33089389fd9b79917b702558bb",
+      "sha256": "e58b128148de19fb5c6abb0523fe7cf17a07e1b5a6b7fad1741564b5cc644bd4",
       "url": "files/app.js"
     },
     {
@@ -15,9 +15,9 @@
     },
     {
       "path": "style.css",
-      "sha256": "13c83d241074502f6e50a84f1498c3e905327e32d7dfb059e58e2f4a61576656",
+      "sha256": "7d55afc108e2a5353596b8620d9b9d484b03194870b4417344d191515ecb4d3b",
       "url": "files/style.css"
     }
   ],
-  "sig": "PTaDR0vE5R1PedRRM2tVh6pZbgWS0RSwwfX3FBt/mW0J8kvYiLWCd0hj2Ti4dZ0U6f4V63U0aSOSHX2N09W2CQ=="
+  "sig": "UnXe1l4yD3IDQ1hNDiktAzIS+lEt6UimAXxyutcI/RgkK4v0Pltm8EMH3Om+IkPo8fxGzvwa9IDoK6DDgtdcDQ=="
 }

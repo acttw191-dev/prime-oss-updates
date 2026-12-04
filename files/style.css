@@ -328,9 +328,9 @@ body[data-route=pl] #view{padding-top:44px}
 /* ===== v0.5.13 player reskin (Nuvio-style player) ===== */
 .ptop{justify-content:flex-end;padding:46px 20px 0}
 .ppills{display:flex;gap:10px}
-.pill{width:38px;height:38px;border-radius:10px;background:rgba(12,12,12,.55);border:1px solid rgba(255,255,255,.09);display:grid;place-items:center;cursor:pointer;color:#fff;backdrop-filter:blur(10px);padding:0;transition:background .15s}
-.pill:hover{background:rgba(45,45,45,.75)}
-.pill svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ppills .pill{width:38px;height:38px;border-radius:10px;background:rgba(12,12,12,.55);border:1px solid rgba(255,255,255,.09);display:grid;place-items:center;cursor:pointer;color:#fff;backdrop-filter:blur(10px);padding:0;transition:background .15s}
+.ppills .pill:hover{background:rgba(45,45,45,.75)}
+.ppills .pill svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pmenu{top:46px;bottom:auto}
 #ccmenu{top:46px;bottom:auto;right:0}
 #player:not(.paused) .pmid{visibility:hidden}
@@ -385,9 +385,9 @@ body[data-route=pl] #view{padding-top:44px}
 /* ===== v0.5.15 player: exact Nuvio geometry, measured from the 1919x1079 reference ===== */
 .ptop{padding:48px 10px 0}
 .ppills{gap:10px}
-.pill{width:55px;height:55px;border-radius:50%;background:rgba(18,18,18,.55);border:0}
-.pill:hover{background:rgba(45,45,45,.75)}
-.pill svg{width:24px;height:24px}
+.ppills .pill{width:55px;height:55px;border-radius:50%;background:rgba(18,18,18,.55);border:0}
+.ppills .pill:hover{background:rgba(45,45,45,.75)}
+.ppills .pill svg{width:24px;height:24px}
 .pmenu{top:64px;bottom:auto}
 #ccmenu{top:64px}
 .pbot{padding:0 28px 22px}

@@ -609,6 +609,7 @@ const D = () => { const v = V(); return tcOn ? tcDur : v.duration; };
 const hEnc = h => h && Object.keys(h).length ? btoa(unescape(encodeURIComponent(JSON.stringify(h)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
 const badHosts = LS.get('badHosts', {}), hostOf = u => { try { return new URL(u).host; } catch { return ''; } };
 const heavyFmt = s => /hevc|x\.?265|h\.?265|10[- ]?bit|dts|truehd|ac3/i.test(String((s.title || '') + ' ' + (s.name || '') + ' ' + (s.label || '')));
+const heavyVideo = s => /hevc|x\.?265|h\.?265|10[- ]?bit/i.test(String((s.title || '') + ' ' + (s.name || '') + ' ' + (s.label || '')));
 const markBad = u => { const h = hostOf(u); if (!h) return; badHosts[h] = Date.now(); LS.set('badHosts', badHosts); };
 const hostBad = u => { const h = hostOf(u), t = h && badHosts[h]; if (!t) return false; if (Date.now() - t > 86400000) { delete badHosts[h]; LS.set('badHosts', badHosts); return false; } return true; };
 const sniffSrc = s => s.snP || (s.snP = fetch('/api/sniff?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '')).then(r => r.json()).catch(() => ({ status: 0, error: 'local server not reachable' })));
@@ -632,8 +633,8 @@ function planFor(s) {
   const add = (m, src, label) => A.push({ m, src, label });
   if (k === 'hls') { if (!px) add('hls', s.url, 'HLS direct'); add('hls', sUrl(s, 'hls'), 'HLS via proxy'); }
   else if (k === 'ts') { if (!px) add('ts', s.url, 'MPEG-TS direct'); add('ts', sUrl(s), 'MPEG-TS via proxy'); if (s.live) add('hls', sUrl(s, 'hls'), 'HLS via proxy'); }
-  else if (k === 'mkv' || k === 'avi' || k === 'flv') { if (!px && k === 'mkv' && !s.notWebReady) add('direct', s.url, 'direct'); }
-  else { if (!px && !s.notWebReady) add('direct', s.url, 'direct'); add('direct', sUrl(s), 'via proxy'); }
+  else if (k === 'mkv' || k === 'avi' || k === 'flv') { if (!px && k === 'mkv' && !s.notWebReady && !heavyFmt(s)) add('direct', s.url, 'direct'); }
+  else { if (!px && !s.notWebReady && !heavyVideo(s)) { add('direct', s.url, 'direct'); add('direct', sUrl(s), 'via proxy'); } }
   add('tc', '', 'compatibility mode');
   return A;
 }

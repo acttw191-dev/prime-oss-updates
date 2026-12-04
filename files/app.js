@@ -361,7 +361,10 @@ async function getMeta(it) {
 /* Sources: every addon is asked in parallel with a short timeout, results stream in as each answers, jobs are cached per title/episode and can be prefetched. */
 const SCACHE = new Map(), STREAM_MS = 25000, SCACHE_TTL = 10 * 60 * 1000;
 const sKey = (type, id, extra) => type + '|' + id + '|' + (extra || []).join(',');
-const mkStream = (p, s) => { const bh = s.behaviorHints || {}; return { from: p.name, name: s.name || '', title: s.title || s.description || bh.filename || '', torrent: !(s.url && !/^magnet:/i.test(s.url)) && (!!s.infoHash || /^magnet:/i.test(s.url || '') || /^magnet:/i.test(s.externalUrl || '')), url: /^magnet:/i.test(s.url || '') ? '' : s.url, infoHash: s.infoHash, fileIdx: s.fileIdx, sources: s.sources, keys: Object.keys(s).join(', '), headers: bh.proxyHeaders && bh.proxyHeaders.request, notWebReady: !!bh.notWebReady, size: bh.videoSize }; };
+const trackersOf = s => (s.sources || []).filter(x => /^tracker:/i.test(x)).map(x => x.slice(8)).slice(0, 20);
+const torrentUrl = o => location.origin + '/api/torrent/stream?ih=' + encodeURIComponent(o.infoHash) + (Number.isInteger(o.fileIdx) ? '&idx=' + o.fileIdx : '') + (o.trackers && o.trackers.length ? '&tr=' + encodeURIComponent(o.trackers.join(',')) : '') + (o.peers && o.peers.length ? '&px=' + encodeURIComponent(o.peers.join(',')) : '');
+const mkStream = (p, s0) => { const o = mkStream0(p, s0); if (o.torrent && o.infoHash && caps.torrent) { o.trackers = trackersOf(s0); o.peers = (s0.sources || []).filter(x => /^peer:/i.test(x)).map(x => x.slice(5)).slice(0, 5); o.url = torrentUrl(o); } return o; };
+const mkStream0 = (p, s) => { const bh = s.behaviorHints || {}; return { from: p.name, name: s.name || '', title: s.title || s.description || bh.filename || '', torrent: !(s.url && !/^magnet:/i.test(s.url)) && (!!s.infoHash || /^magnet:/i.test(s.url || '') || /^magnet:/i.test(s.externalUrl || '')), url: /^magnet:/i.test(s.url || '') ? '' : s.url, infoHash: s.infoHash, fileIdx: s.fileIdx, sources: s.sources, keys: Object.keys(s).join(', '), headers: bh.proxyHeaders && bh.proxyHeaders.request, notWebReady: !!bh.notWebReady, size: bh.videoSize }; };
 async function streamFetch(u) { const c = new AbortController(), t = setTimeout(() => c.abort(), STREAM_MS); try { const r = await fetch(px(u), { signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
 function streamJob(type, id, title, extra) {
   const k = sKey(type, id, extra), c = SCACHE.get(k);
@@ -613,6 +616,8 @@ const heavyFmt = s => /hevc|x\.?265|h\.?265|10[- ]?bit|dts|truehd|ac3/i.test(Str
 const heavyVideo = s => /hevc|x\.?265|h\.?265|10[- ]?bit/i.test(String((s.title || '') + ' ' + (s.name || '') + ' ' + (s.label || '')));
 const markBad = u => { const h = hostOf(u); if (!h) return; badHosts[h] = Date.now(); LS.set('badHosts', badHosts); };
 const hostBad = u => { const h = hostOf(u), t = h && badHosts[h]; if (!t) return false; if (Date.now() - t > 86400000) { delete badHosts[h]; LS.set('badHosts', badHosts); return false; } return true; };
+const TKIND = { mkv:'mkv', mp4:'mp4', m4v:'mp4', webm:'mp4', avi:'avi', ts:'ts', m2ts:'ts', mov:'mp4' };
+const torrentPrep = s => s.tp || (s.tp = fetch(s.url.replace('/stream?', '/info?')).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) return { torrentError: /no peers/.test(j.error || '') ? 'the torrent has no peers (dead or too slow)' : 'torrent error: ' + (j.error || r.status) }; s.tinfo = j; return { status: 200, kind: TKIND[j.ext] || 'unknown', ua: 'chrome' }; }).catch(() => ({ torrentError: 'torrent engine not reachable' })));
 const sniffSrc = s => s.snP || (s.snP = fetch('/api/sniff?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '')).then(r => r.json()).catch(() => ({ status: 0, error: 'local server not reachable' })));
 const sUrl = (s, k) => '/api/stream?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '') + (s.ua && s.ua !== 'chrome' ? '&ua=' + encodeURIComponent(s.ua) : '') + (k ? '&k=' + k : '');
 const mediaWhy = e => !e ? 'unknown player error' : ({ 1:'playback was aborted', 2:'network error while loading (host unreachable or connection dropped)', 3:'the video could not be decoded (codec not supported by the built-in player)', 4:'format or codec not supported by the built-in player, or the link is not a playable file' }[e.code] || ('player error ' + e.code));
@@ -646,8 +651,8 @@ async function startSource(i, at) {
   const v = V(); v.removeAttribute('src'); v.load(); bufShow(true); $('#perr').style.display = 'none';
   const n = chain.length > 1 ? ` (source ${i + 1} of ${chain.length})` : '';
   $('#pstat').textContent = (s.live ? 'Connecting' : 'Checking the stream') + n + '…'; $('#pstat').classList.remove('hidden');
-  const snP = sniffSrc(s);
-  chain.slice(i + 1, i + 3).forEach(x => { if (x.url && !x.live && !hostBad(x.url)) sniffSrc(x); }); // pre-check the next sources so failover does not wait on their check
+  const snP = s.torrent ? torrentPrep(s) : sniffSrc(s);
+  chain.slice(i + 1, i + 3).forEach(x => { if (x.url && !x.live && !x.torrent && !hostBad(x.url)) sniffSrc(x); }); // pre-check the next sources so failover does not wait on their check
   if (s.live) { // live TV: start playing on a best guess right away, let the check run in parallel and correct course if needed
     s.kind = guessKind(s.url, true); s.ua = 'chrome'; att = planFor(s); attI = 0; runAttempt();
     snP.then(sn => {
@@ -662,6 +667,7 @@ async function startSource(i, at) {
     return;
   }
   let sn = await snP; if (g !== runGen) return;
+  if (sn.torrentError) { reasons.push(sn.torrentError); return nextSource(); }
   if (sn.error === 'timeout') s.hostSlow = true;
   if (softErr(sn)) sn = { status: 200, kind: guessKind(s.url, false), ua: 'chrome', guessed: true };
   s.kind = sn.kind || 'unknown'; s.ua = sn.ua || 'chrome';
@@ -693,14 +699,14 @@ async function runAttempt() {
     const copy = !s.live && pr.v === 'h264' && !pr.v10; tcOn = true; tcOff = at > 10 ? at : 0; tcDur = pr.duration || 0; tcBuild = ss => tcUrl(s, ss, copy);
     v.onerror = () => fail(mediaWhy(v.error) + (s.codecs ? ` [${s.codecs}]` : ''));
     v.onloadeddata = () => { s.started = true; clearTimeout(wd); bufShow(false); $('#pstat').classList.add('hidden'); ploadHide(); };
-    wd = setTimeout(() => fail('no data after 45 s' + (s.codecs ? ` [${s.codecs}]` : '')), 45000);
+    wd = setTimeout(() => fail('no data after ' + (s.torrent ? 90 : 45) + ' s' + (s.codecs ? ` [${s.codecs}]` : '')), s.torrent ? 90000 : 45000);
     v.src = tcBuild(tcOff); v.play().catch(() => {}); syncUI(); return;
   }
   v.onerror = () => fail(mediaWhy(v.error));
   v.onloadedmetadata = () => { if (at > 10 && isFinite(v.duration) && v.duration > 60 && at < v.duration - 30 && !s.live) { v.currentTime = at; toast('Resumed at ' + fmt(at)); } };
   v.onloadeddata = () => { s.started = true; clearTimeout(wd); bufShow(false); $('#pstat').classList.add('hidden'); ploadHide(); };
   v.onplaying = () => { if (my !== tryGen) return; v.onplaying = null; clearTimeout(awd); awd = setTimeout(() => audioCheck(my), 3500); };
-  wd = setTimeout(() => fail('no data after ' + (s.live ? 12 : 25) + ' s' + (s.hostSlow ? ' (the host does not answer)' : '')), s.live ? 12000 : 25000);
+  const wdMs = s.live ? 12000 : s.torrent ? 70000 : 25000; wd = setTimeout(() => fail('no data after ' + wdMs / 1000 + ' s' + (s.hostSlow ? ' (the host does not answer)' : '') + (s.torrent ? ' (the torrent is too slow, few peers)' : '')), wdMs);
   if (a.m === 'hls') {
     if (!window.Hls || !Hls.isSupported()) return fail('HLS not supported here');
     let net = 0, med = 0; hls = new Hls({ maxBufferLength: 40, manifestLoadingMaxRetry: 0, levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 3 }); hls.loadSource(a.src); hls.attachMedia(v);
@@ -727,7 +733,7 @@ function setT(t) {
 }
 function play(url, title, ctx, opts) {
   opts = opts || {}; const v = V(); closePicker();
-  chain = [{ url, headers: opts.headers, notWebReady: opts.notWebReady, from: opts.from, label: opts.label, q: opts.q, live: !!(ctx && ctx.type === 'tv') }, ...(opts.alts || [])]; nextSource.log = [];
+  chain = [{ torrent: !!opts.torrent, url, headers: opts.headers, notWebReady: opts.notWebReady, from: opts.from, label: opts.label, q: opts.q, live: !!(ctx && ctx.type === 'tv') }, ...(opts.alts || [])]; nextSource.log = [];
   curCtx = ctx || null; curUrl = url; lastSave = 0;
   const saved = prog[pkey()]; const at = saved && !saved.done && saved.time > 10 ? saved.time : 0;
   $('#player').classList.remove('hidden'); $('#player').classList.add('loading'); $('#ptitle').textContent = title; $('#perr').style.display = 'none';
@@ -751,15 +757,16 @@ let pickGen = 0;
 const Q_RE = /(2160p|4k|uhd|1080p|720p|480p|360p)/i;
 const qualOf = s => { const m = (String(s.name || '') + ' ' + String(s.title || '')).match(Q_RE); if (!m) return ''; const q = m[1].toLowerCase(); return q === '4k' || q === 'uhd' || q === '2160p' ? '4K' : q.replace('p', 'p'); };
 const fmtSize = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB';
+const seedsOf = s => { const m = String(s.title || '').match(/👤\s*(\d+)/); return m ? +m[1] : -1; };
 const sizeOf = s => { if (s.size) return fmtSize(s.size); const m = String(s.title || '').match(/(\d+(?:[.,]\d+)?)\s?(GB|MB|GiB|MiB)/i); return m ? m[1] + ' ' + m[2].toUpperCase().replace('IB', 'B') : ''; };
 const TAGS = [[/hdr10\+?|\bhdr\b/i, 'HDR'], [/dolby.?vision|\bdv\b/i, 'DV'], [/hevc|x265|h\.?265/i, 'HEVC'], [/10.?bit/i, '10-bit'], [/atmos/i, 'Atmos'], [/remux/i, 'REMUX'], [/blu.?ray|bdrip/i, 'BluRay'], [/web.?dl|webrip/i, 'WEB'], [/e?ac3|dd\+|dts/i, 'AC3/DTS']];
 const tagsOf = s => { const t = String(s.name || '') + ' ' + String(s.title || ''); return TAGS.filter(([r]) => r.test(t)).map(x => x[1]); };
 function closePicker() { pickGen++; const p = $('#picker'); if (p) p.classList.add('hidden'); }
-const sScore = s => { const q = qualOf(s), r = { '4K': 5, '2160p': 5, '1080p': 4, '720p': 3, '480p': 2, '360p': 1 }[q] || 0; return (s.url ? 10 : 0) + r - (s.notWebReady ? 2 : 0) - Math.min(2, (s.ms || 0) / 4000) - (s.url && hostBad(s.url) ? 6 : 0) - (heavyFmt(s) ? 2 : 0); };
+const sScore = s => { const q = qualOf(s), r = { '4K': 5, '2160p': 5, '1080p': 4, '720p': 3, '480p': 2, '360p': 1 }[q] || 0; return (s.url ? 10 : 0) + r - (s.notWebReady ? 2 : 0) - Math.min(2, (s.ms || 0) / 4000) - (s.url && hostBad(s.url) ? 6 : 0) - (heavyFmt(s) ? 2 : 0) + (s.torrent && s.infoHash ? (seedsOf(s) === 0 ? -5 : Math.min(3, Math.log10(1 + seedsOf(s))) - 1) : 0); };
 async function openPicker(o) {
   const p = $('#picker'), g = ++pickGen; p.classList.remove('hidden');
   const job = streamJob(o.type, o.id, o.title, o.altIds), re = o.resume;
-  const alt = s => ({ url:s.url, headers:s.headers, notWebReady:s.notWebReady, from:s.from, label:String(s.title || s.name || 'Stream').split('\n')[0].trim().slice(0, 60), q:qualOf(s) || '' });
+  const alt = s => ({ torrent:!!(s.torrent && s.infoHash), url:s.url, headers:s.headers, notWebReady:s.notWebReady, from:s.from, label:String(s.title || s.name || 'Stream').split('\n')[0].trim().slice(0, 60), q:qualOf(s) || '' });
   const shellHtml = (body, chips) => `<div class="pbox"><div class="phead"><div><h3>Choose a source</h3><small>${esc(o.title)}</small></div><button class="rb" id="pkx" title="Close (Esc)">✕</button></div>${chips || ''}<div class="pbody">${body}</div></div>`;
   let filt = 'All';
   let timer = 0, painted = false;
@@ -772,14 +779,14 @@ async function openPicker(o) {
     const chips = groups.length > 1 ? `<div class="pchips"><button class="pchip ${filt === 'All' ? 'on' : ''}" data-f="All">All <small>${ss.length}</small></button>${groups.map(gp => `<button class="pchip ${filt === gp.name ? 'on' : ''}" data-f="${esc(gp.name)}">${esc(gp.name)} <small>${gp.rows.length}</small></button>`).join('')}</div>` : '';
     html += [{ name:'', rows:groups.filter(gp => filt === 'All' || gp.name === filt).flatMap(gp => gp.rows).sort((a, b) => sScore(b) - sScore(a)) }].map(gp => gp.rows.map(s => {
       const lines = String(s.title || 'Stream').split('\n').map(x => x.trim()).filter(Boolean), q = qualOf(s), sz = sizeOf(s);
-      return `<div class="srow ${s.url ? '' : 'off'}" data-i="${s.i}"><span class="sq ${q ? 'q' + q.replace(/\W/g, '') : ''}">${esc(q || '·')}</span><div class="sm"><b>${esc(lines[0] || 'Stream')}</b>${lines[1] ? `<small>${esc(lines.slice(1).join(' · '))}</small>` : ''}${groups.length > 1 && filt === 'All' ? `<small class="sfrom">${esc(s.from)}</small>` : ''}</div><div class="stg">${tagsOf(s).map(t => `<i>${esc(t)}</i>`).join('')}${sz ? `<i class="sz">${esc(sz)}</i>` : ''}${s.url ? '' : s.torrent ? '<i class="sz">Torrent, needs 0.7.0</i>' : `<i class="sz" title="fields: ${esc(s.keys || '')}">No playable link</i>`}${s.url && hostBad(s.url) ? '<i class="sz">blocked recently</i>' : ''}${heavyFmt(s) ? '<i class="sz">may need conversion</i>' : ''}</div></div>`; }).join('')).join('');
+      return `<div class="srow ${s.url ? '' : 'off'}" data-i="${s.i}"><span class="sq ${q ? 'q' + q.replace(/\W/g, '') : ''}">${esc(q || '·')}</span><div class="sm"><b>${esc(lines[0] || 'Stream')}</b>${lines[1] ? `<small>${esc(lines.slice(1).join(' · '))}</small>` : ''}${groups.length > 1 && filt === 'All' ? `<small class="sfrom">${esc(s.from)}</small>` : ''}</div><div class="stg">${tagsOf(s).map(t => `<i>${esc(t)}</i>`).join('')}${sz ? `<i class="sz">${esc(sz)}</i>` : ''}${s.torrent && s.infoHash && seedsOf(s) >= 0 ? `<i class="sd">${seedsOf(s)} seeders</i>` : ''}${s.url ? '' : s.torrent ? '<i class="sz">Torrent, needs 0.7.0</i>' : `<i class="sz" title="fields: ${esc(s.keys || '')}">No playable link</i>`}${s.url && hostBad(s.url) ? '<i class="sz">blocked recently</i>' : ''}${heavyFmt(s) ? '<i class="sz">may need conversion</i>' : ''}</div></div>`; }).join('')).join('');
     if (!job.done) html += `<div class="pnote"><div class="spin" style="width:18px;height:18px;display:inline-block;vertical-align:middle;margin-right:8px"></div>Still asking more addons… ${ss.length ? ss.length + ' found so far' : ''}</div>`;
     else if (!ss.length) html += '<div class="pnote">No sources found.' + (job.errs.length ? '<br><small>' + [...new Set(job.errs.map(e => e.from + ': ' + e.msg))].slice(0, 6).map(esc).join('<br>') + '</small>' : ' Add a stream addon (Providers) or an M3U list.') + '</div>';
     else if (job.total) html += `<div class="pnote">${ss.length} sources · all addons answered in ${(job.total / 1000).toFixed(1)}s</div>`;
     const keep = p.querySelector('.pbody'), st = keep ? keep.scrollTop : 0;
     p.innerHTML = shellHtml(html, chips); $('#pkx').onclick = closePicker; p.querySelectorAll('.pchip').forEach(b => b.onclick = () => { filt = b.dataset.f; paint(); }); p.onclick = e => { if (e.target === p) closePicker(); }; if (st) p.querySelector('.pbody').scrollTop = st; painted = true;
     const run = s => { if (!s.url) return toast(s.torrent ? 'Torrent streams need Prime OSS 0.7.0' : 'This stream has no playable link'); const k = P.indexOf(s);
-      play(s.url, o.title, o.ctx, { headers:s.headers, notWebReady:s.notWebReady, from:s.from, label:alt(s).label, q:alt(s).q, alts:[...P.slice(k + 1), ...P.slice(0, k)].map(alt) }); };
+      play(s.url, o.title, o.ctx, { torrent:!!(s.torrent && s.infoHash), headers:s.headers, notWebReady:s.notWebReady, from:s.from, label:alt(s).label, q:alt(s).q, alts:[...P.slice(k + 1), ...P.slice(0, k)].map(alt) }); };
     p.querySelectorAll('.srow[data-i]').forEach(r => r.onclick = () => run(ss[+r.dataset.i]));
     const bb = p.querySelector('[data-best]'); if (bb) bb.onclick = () => run(P[0]);
     const rr = p.querySelector('[data-resume]'); if (rr) rr.onclick = () => play(re.url, re.title, re.ctx, { alts:P.map(alt) });

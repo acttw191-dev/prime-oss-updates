@@ -1,6 +1,6 @@
 {
-  "version": "0.5.11",
-  "notes": "Instant provider toggles, cached home screen for fast startup.",
+  "version": "0.5.12",
+  "notes": "New logo everywhere: title bar, sidebar avatar and About page now use the new OSS mark.",
   "minShell": "0.5.0",
   "files": [
     {
@@ -10,13 +10,33 @@
     },
     {
       "path": "app.js",
-      "sha256": "3ac877b36f82ad39f22adfc0f01c9b0198a1a00cbbc7cc493d234d3e60d191c2",
+      "sha256": "df3b9579803073f677df7cac8dca39b9eb3f0041cfd6e6c3ebb228a53ac0a42e",
       "url": "files/app.js"
     },
     {
       "path": "index.html",
-      "sha256": "516a47dd5a8cb3f533be1415bc4339035319b3e4054282d67b89d8880eadf052",
+      "sha256": "b759b3392c9fd4b126d19ebbb684dd45c3dda8341ea1c0d5dca067ee75ea94ff",
       "url": "files/index.html"
+    },
+    {
+      "path": "logo-mark.svg",
+      "sha256": "883e715808164e272db9f2cd15301eece9249d8a7005bb745fc34c32857e4e95",
+      "url": "files/logo-mark.svg"
+    },
+    {
+      "path": "logo-mini-bare.svg",
+      "sha256": "46157547e324b6a54d5205756812bdc41207a00a1f6af2ecd86ff82d8aaf8a6d",
+      "url": "files/logo-mini-bare.svg"
+    },
+    {
+      "path": "logo-mini.svg",
+      "sha256": "dca5ee6268d9cc1086034ebf70c36837089d8f002a0eb67bff67ac562fd768af",
+      "url": "files/logo-mini.svg"
+    },
+    {
+      "path": "logo.svg",
+      "sha256": "d6afb2c240de0af7410646ae3ce1a69d67cc47f90f0fcd5abed12c5edcf85c38",
+      "url": "files/logo.svg"
     },
     {
       "path": "meta.js",
@@ -54,5 +74,5 @@
       "url": "files/server.js"
     }
   ],
-  "sig": "toSOZzC5eFhKVkju3VyyUaIQ18xDNn1ChQKHjqJdefbqiVEsB+x7DujV3Jkplu70BX4IBZmk53m4HZ3lYAFNDA=="
+  "sig": "GFupIRbbf7Su+3y5Owwt79Bl+7fp1eRRE+o97NyhvSa/vUbAIEjQ6DQ+3SttE6p8NLCBiQnEGDx2Ok01fLJ7Ag=="
 }

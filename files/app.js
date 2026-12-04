@@ -607,6 +607,11 @@ fetch('/api/caps').then(r => r.json()).then(c => caps = c).catch(() => {});
 const T = () => { const v = V(); return tcOn ? tcOff + (v.currentTime || 0) : v.currentTime; };
 const D = () => { const v = V(); return tcOn ? tcDur : v.duration; };
 const hEnc = h => h && Object.keys(h).length ? btoa(unescape(encodeURIComponent(JSON.stringify(h)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
+const badHosts = LS.get('badHosts', {}), hostOf = u => { try { return new URL(u).host; } catch { return ''; } };
+const heavyFmt = s => /hevc|x\.?265|h\.?265|10[- ]?bit|dts|truehd|ac3/i.test(String((s.title || '') + ' ' + (s.name || '') + ' ' + (s.label || '')));
+const markBad = u => { const h = hostOf(u); if (!h) return; badHosts[h] = Date.now(); LS.set('badHosts', badHosts); };
+const hostBad = u => { const h = hostOf(u), t = h && badHosts[h]; if (!t) return false; if (Date.now() - t > 86400000) { delete badHosts[h]; LS.set('badHosts', badHosts); return false; } return true; };
+const sniffSrc = s => s.snP || (s.snP = fetch('/api/sniff?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '')).then(r => r.json()).catch(() => ({ status: 0, error: 'local server not reachable' })));
 const sUrl = (s, k) => '/api/stream?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '') + (s.ua && s.ua !== 'chrome' ? '&ua=' + encodeURIComponent(s.ua) : '') + (k ? '&k=' + k : '');
 const mediaWhy = e => !e ? 'unknown player error' : ({ 1:'playback was aborted', 2:'network error while loading (host unreachable or connection dropped)', 3:'the video could not be decoded (codec not supported by the built-in player)', 4:'format or codec not supported by the built-in player, or the link is not a playable file' }[e.code] || ('player error ' + e.code));
 const sniffWhy = sn => sn.error ? (/timeout/.test(sn.error) ? 'the host did not answer in time' : /ENOTFOUND|EAI_AGAIN/.test(sn.error) ? 'host name not found (dead link or no internet)' : /ECONNREFUSED/.test(sn.error) ? 'connection refused by the host' : /CERT|SSL|TLS/i.test(sn.error) ? 'secure connection failed (' + sn.error + ')' : 'could not reach the host (' + sn.error + ')')
@@ -634,18 +639,20 @@ function planFor(s) {
 }
 async function startSource(i, at) {
   const g = ++runGen; chainI = i; const s = curSrc = chain[i]; reasons = []; engineOff(); tryGen++; startAt = at || 0; tcOn = false; s.started = false;
+  if (i > 0 && s.url && hostBad(s.url) && chain.slice(i + 1).some(x => x.url && !hostBad(x.url))) { (nextSource.log = nextSource.log || []).push(`Source ${i + 1}${s.from ? ' (' + s.from + ')' : ''}: skipped, this host refused access recently`); toast(`Source ${i + 1} is blocked, trying the next one…`); return startSource(i + 1, at); }
   s.live = !!(curCtx && curCtx.type === 'tv'); $('#player').classList.toggle('live', s.live);
   const v = V(); v.removeAttribute('src'); v.load(); bufShow(true); $('#perr').style.display = 'none';
   const n = chain.length > 1 ? ` (source ${i + 1} of ${chain.length})` : '';
   $('#pstat').textContent = (s.live ? 'Connecting' : 'Checking the stream') + n + '…'; $('#pstat').classList.remove('hidden');
-  const snP = fetch('/api/sniff?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '')).then(r => r.json()).catch(() => ({ status: 0, error: 'local server not reachable' }));
+  const snP = sniffSrc(s);
+  chain.slice(i + 1, i + 3).forEach(x => { if (x.url && !x.live && !hostBad(x.url)) sniffSrc(x); }); // pre-check the next sources so failover does not wait on their check
   if (s.live) { // live TV: start playing on a best guess right away, let the check run in parallel and correct course if needed
     s.kind = guessKind(s.url, true); s.ua = 'chrome'; att = planFor(s); attI = 0; runAttempt();
     snP.then(sn => {
       if (g !== runGen || s.started) return;
       if (sn.error === 'timeout') s.hostSlow = true;
       const why = softErr(sn) ? '' : sniffWhy(sn);
-      if (why) { reasons.push(why); tryGen++; engineOff(); return nextSource(); }
+      if (why) { reasons.push(why); if (sn.status === 401 || sn.status === 403) markBad(s.url); tryGen++; engineOff(); return nextSource(); }
       if (sn.error) return;
       const kinds = ['hls', 'ts', 'mp4', 'mkv'], changed = (sn.kind && kinds.includes(sn.kind) && sn.kind !== s.kind) || (sn.ua === 'vlc' && s.ua !== 'vlc');
       if (changed) { if (kinds.includes(sn.kind)) s.kind = sn.kind; s.ua = sn.ua || 'chrome'; att = planFor(s); attI = 0; runAttempt(); }
@@ -657,12 +664,12 @@ async function startSource(i, at) {
   if (softErr(sn)) sn = { status: 200, kind: guessKind(s.url, false), ua: 'chrome', guessed: true };
   s.kind = sn.kind || 'unknown'; s.ua = sn.ua || 'chrome';
   const why = sniffWhy(sn);
-  if (why) { reasons.push(why); return nextSource(); }
+  if (why) { reasons.push(why); if (sn.status === 401 || sn.status === 403) markBad(s.url); return nextSource(); }
   att = planFor(s); attI = 0; runAttempt();
 }
 function nextSource() {
   const last = reasons[reasons.length - 1] || 'unknown problem', failed = { ...curSrc, why: last }; (nextSource.log = nextSource.log || []).push(`Source ${chainI + 1}${curSrc.from ? ' (' + curSrc.from + ')' : ''}: ${reasons.join('; ')}`);
-  if (chainI + 1 < chain.length) { toast(`Source ${chainI + 1} failed: ${last.slice(0, 80)}. Trying source ${chainI + 2}…`); return startSource(chainI + 1, startAt); }
+  if (chainI + 1 < chain.length) { const tag = /refused access/.test(last) ? 'is blocked' : /not supported by the built-in player|could not be decoded/.test(last) ? 'is not compatible' : 'did not work'; toast(`Source ${chainI + 1} ${tag}, trying the next one…`); return startSource(chainI + 1, startAt); }
   $('#pstat').classList.add('hidden');
   perrShow('Could not play this title.\n' + nextSource.log.slice(-5).join('\n') + (caps.ffmpeg ? '' : '\n(Compatibility mode is not available in this build.)') + '\nTry another source from the list, or check the link.');
 }
@@ -673,7 +680,7 @@ function nextAttempt() {
 }
 async function runAttempt() {
   const a = att[attI], v = V(), s = curSrc, my = ++tryGen, at = tcOn ? T() : (startAt || 0);
-  engineOff(); const fail = why => { if (my !== tryGen) return; reasons.push(a.label + ': ' + why); nextAttempt(); };
+  engineOff(); const fail = why => { if (my !== tryGen) return; reasons.push(a.label + ': ' + why); const tcI = att.findIndex((x, j) => j > attI && x.m === 'tc'); if (/not supported by the built-in player|could not be decoded/.test(why) && tcI > 0) { attI = tcI; return runAttempt(); } nextAttempt(); };
   const label = (chain.length > 1 ? `Source ${chainI + 1}/${chain.length} · ` : '') + a.label; $('#pstat').textContent = 'Loading · ' + label; $('#pstat').classList.remove('hidden'); bufShow(true);
   tcOn = false; tcOff = 0; tcDur = 0; v.removeAttribute('src');
   if (a.m === 'tc') {
@@ -695,7 +702,7 @@ async function runAttempt() {
   if (a.m === 'hls') {
     if (!window.Hls || !Hls.isSupported()) return fail('HLS not supported here');
     let net = 0, med = 0; hls = new Hls({ maxBufferLength: 40, manifestLoadingMaxRetry: 0, levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 3 }); hls.loadSource(a.src); hls.attachMedia(v);
-    hls.on(Hls.Events.ERROR, (_, d) => { if (!d.fatal) return; if (d.type === Hls.ErrorTypes.NETWORK_ERROR && d.details !== 'manifestLoadError' && net++ < 2) hls.startLoad(); else if (d.type === Hls.ErrorTypes.MEDIA_ERROR && med++ < 1) hls.recoverMediaError(); else fail('HLS ' + (d.details || d.type) + (d.response && d.response.code ? ' (HTTP ' + d.response.code + ')' : '')); });
+    hls.on(Hls.Events.ERROR, (_, d) => { if (!d.fatal) return; if (d.response && (d.response.code === 401 || d.response.code === 403)) markBad(s.url); if (d.type === Hls.ErrorTypes.NETWORK_ERROR && d.details !== 'manifestLoadError' && net++ < 2) hls.startLoad(); else if (d.type === Hls.ErrorTypes.MEDIA_ERROR && med++ < 1) hls.recoverMediaError(); else fail('HLS ' + (d.details || d.type) + (d.response && d.response.code ? ' (HTTP ' + d.response.code + ')' : '')); });
   } else if (a.m === 'ts') {
     if (!window.mpegts || !mpegts.isSupported()) return fail('MPEG-TS not supported here');
     mpg = mpegts.createPlayer({ type: 'mpegts', isLive: !!s.live, url: a.src }, { enableWorker: false, liveBufferLatencyChasing: true, lazyLoadMaxDuration: 60 });
@@ -746,7 +753,7 @@ const sizeOf = s => { if (s.size) return fmtSize(s.size); const m = String(s.tit
 const TAGS = [[/hdr10\+?|\bhdr\b/i, 'HDR'], [/dolby.?vision|\bdv\b/i, 'DV'], [/hevc|x265|h\.?265/i, 'HEVC'], [/10.?bit/i, '10-bit'], [/atmos/i, 'Atmos'], [/remux/i, 'REMUX'], [/blu.?ray|bdrip/i, 'BluRay'], [/web.?dl|webrip/i, 'WEB'], [/e?ac3|dd\+|dts/i, 'AC3/DTS']];
 const tagsOf = s => { const t = String(s.name || '') + ' ' + String(s.title || ''); return TAGS.filter(([r]) => r.test(t)).map(x => x[1]); };
 function closePicker() { pickGen++; const p = $('#picker'); if (p) p.classList.add('hidden'); }
-const sScore = s => { const q = qualOf(s), r = { '4K': 5, '2160p': 5, '1080p': 4, '720p': 3, '480p': 2, '360p': 1 }[q] || 0; return (s.url ? 10 : 0) + r - (s.notWebReady ? 2 : 0) - Math.min(2, (s.ms || 0) / 4000); };
+const sScore = s => { const q = qualOf(s), r = { '4K': 5, '2160p': 5, '1080p': 4, '720p': 3, '480p': 2, '360p': 1 }[q] || 0; return (s.url ? 10 : 0) + r - (s.notWebReady ? 2 : 0) - Math.min(2, (s.ms || 0) / 4000) - (s.url && hostBad(s.url) ? 6 : 0) - (heavyFmt(s) ? 2 : 0); };
 async function openPicker(o) {
   const p = $('#picker'), g = ++pickGen; p.classList.remove('hidden');
   const job = streamJob(o.type, o.id, o.title, o.altIds), re = o.resume;
@@ -760,7 +767,7 @@ async function openPicker(o) {
     if (P.length) { const b = P[0], lb = alt(b); html += `<div class="srow resume" data-best><span class="sq">★</span><div class="sm"><b>Play best source</b><small>${esc(b.from)}${lb.q ? ' · ' + esc(lb.q) : ''} · ${esc(lb.label)}</small></div></div>`; }
     html += groups.map(gp => `<div class="sgh">${esc(gp.name)} <small>${gp.rows.length}</small></div>` + gp.rows.map(s => {
       const lines = String(s.title || 'Stream').split('\n').map(x => x.trim()).filter(Boolean), q = qualOf(s), sz = sizeOf(s);
-      return `<div class="srow ${s.url ? '' : 'off'}" data-i="${s.i}"><span class="sq ${q ? 'q' + q.replace(/\W/g, '') : ''}">${esc(q || '·')}</span><div class="sm"><b>${esc(lines[0] || 'Stream')}</b>${lines[1] ? `<small>${esc(lines.slice(1).join(' · '))}</small>` : ''}</div><div class="stg">${tagsOf(s).map(t => `<i>${esc(t)}</i>`).join('')}${sz ? `<i class="sz">${esc(sz)}</i>` : ''}${s.url ? '' : '<i class="sz">torrent, not supported yet</i>'}</div></div>`; }).join('')).join('');
+      return `<div class="srow ${s.url ? '' : 'off'}" data-i="${s.i}"><span class="sq ${q ? 'q' + q.replace(/\W/g, '') : ''}">${esc(q || '·')}</span><div class="sm"><b>${esc(lines[0] || 'Stream')}</b>${lines[1] ? `<small>${esc(lines.slice(1).join(' · '))}</small>` : ''}</div><div class="stg">${tagsOf(s).map(t => `<i>${esc(t)}</i>`).join('')}${sz ? `<i class="sz">${esc(sz)}</i>` : ''}${s.url ? '' : '<i class="sz">torrent, not supported yet</i>'}${s.url && hostBad(s.url) ? '<i class="sz">blocked recently</i>' : ''}${heavyFmt(s) ? '<i class="sz">may need conversion</i>' : ''}</div></div>`; }).join('')).join('');
     if (!job.done) html += `<div class="pnote"><div class="spin" style="width:18px;height:18px;display:inline-block;vertical-align:middle;margin-right:8px"></div>Still asking more addons… ${ss.length ? ss.length + ' found so far' : ''}</div>`;
     else if (!ss.length) html += '<div class="pnote">No sources found.' + (job.errs.length ? '<br><small>' + [...new Set(job.errs.map(e => e.from + ': ' + e.msg))].slice(0, 6).map(esc).join('<br>') + '</small>' : ' Add a stream addon (Providers) or an M3U list.') + '</div>';
     else if (job.total) html += `<div class="pnote">${ss.length} sources · all addons answered in ${(job.total / 1000).toFixed(1)}s</div>`;

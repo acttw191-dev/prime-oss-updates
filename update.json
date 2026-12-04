@@ -1,6 +1,6 @@
 {
-  "version": "0.7.1",
-  "notes": "Source picker: provider chips now scroll with the mouse wheel, drag, arrow buttons and keyboard arrows, with edge fades and an All providers search list.",
+  "version": "0.7.2",
+  "notes": "Sources: no cap on how many sources, addons or results are shown. Every addon is asked at once with its own timer and its own connection, results stream in, long lists load as you scroll.",
   "minShell": "0.0.0",
   "files": [
     {
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "56ac08937746a82e35389cccb9141a2fdbc9ee2911c6c0ae7e7b216538181f49",
+      "sha256": "cfd940e736264633d65980f1ddda1c216de50810aebdc4ea838d09bf6321ceff",
       "url": "files/app.js"
     },
     {
@@ -74,5 +74,5 @@
       "url": "files/server.js"
     }
   ],
-  "sig": "YcTPg/174yD3kiTrhCBanL4JgzZS7VkXPPWzIO7xOk2bDnEPkvmb6YrZ6PoQ5z3ejPBVGWE7cobFsJy2Ufx+DQ=="
+  "sig": "jvc+Cji+cylUd7UeqqTKJH06HZh+C8yKZ9snLSQx7O0OkJBwvvI3PKbem06BNPqgVoLWjlr2J9nhiBTes/qoAQ=="
 }

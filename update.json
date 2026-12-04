@@ -1,11 +1,11 @@
 {
-  "version": "0.5.16",
-  "notes": "Fix: details page Play button (and hero, settings buttons) restored to pill style - the player pill styles no longer leak outside the player",
+  "version": "0.5.17",
+  "notes": "Faster, friendlier source fallback: blocked hosts are skipped right away and ranked last for a day, the next sources are pre-checked, codec-incompatible sources go straight to conversion, and the 'source failed' message is short and no longer cut off mid-word.",
   "minShell": "0.0.0",
   "files": [
     {
       "path": "app.js",
-      "sha256": "a1c8de680db07c8851c73df86f03c7c77434f61ace8102af02c0b6dd175b79ea",
+      "sha256": "9c6c82e32bcdcb7a9dea437ca34aa7dcb122a0280256aaac384dc1308f02272d",
       "url": "files/app.js"
     },
     {
@@ -19,5 +19,5 @@
       "url": "files/style.css"
     }
   ],
-  "sig": "SNwXgC0j97ZTsJbBBVGgPg0Q1g26P5sVZwoWgNaUGMdSh8le4R941B4dS4a1l44ED949HKAsiYm6fNjVS6ZyAQ=="
+  "sig": "qzdb6cf7R/WvB26Nho/mETR0fearGYQ6ekauma9+D5j3PBE2Z0Rr3LB+JafiPpCDBU8fMTwUaiHbDHbBo+p4Ag=="
 }

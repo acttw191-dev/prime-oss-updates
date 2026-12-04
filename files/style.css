@@ -436,3 +436,4 @@ body[data-route=pl] #view{padding-top:44px}
 .pchip small{margin-left:6px;opacity:.7;font-weight:700}.pchip:hover{background:rgba(255,255,255,.14)}
 .pchip.on{background:#fff;color:#000;border-color:#fff}.pchip.on small{opacity:.6}
 .sfrom{color:#8f8fa8!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.stg i.sd{background:rgba(80,200,120,.22);color:#9be8b4;font-weight:700}

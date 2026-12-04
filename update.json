@@ -1,6 +1,6 @@
 {
-  "version": "0.5.10",
-  "notes": "About: Check for updates button. Contact: WhatsApp.",
+  "version": "0.5.11",
+  "notes": "Instant provider toggles, cached home screen for fast startup.",
   "minShell": "0.5.0",
   "files": [
     {
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "db14a245a4b0f5f99c0468dd8b0c8f369517c297838d77cfdae7e59e6647c1bb",
+      "sha256": "3ac877b36f82ad39f22adfc0f01c9b0198a1a00cbbc7cc493d234d3e60d191c2",
       "url": "files/app.js"
     },
     {
@@ -54,5 +54,5 @@
       "url": "files/server.js"
     }
   ],
-  "sig": "38qW5RPHDZHsdCK6hOZKwvrc80P/ZTFLD4TZTa7v1p+9jEllPWM4MXr53qBD+2t/hGIOKEbOoKPhtJ7lYWJ6Bw=="
+  "sig": "toSOZzC5eFhKVkju3VyyUaIQ18xDNn1ChQKHjqJdefbqiVEsB+x7DujV3Jkplu70BX4IBZmk53m4HZ3lYAFNDA=="
 }

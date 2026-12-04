@@ -264,19 +264,28 @@ function transcode(req, res, u) {
   const target = u.searchParams.get('url'); if (!okUrl(target)) return send(res, 400, { error: 'bad url' });
   if (!FF) return send(res, 501, { error: 'ffmpeg not available' });
   const hdr = decH(u.searchParams.get('h')), ss = Math.max(0, +u.searchParams.get('ss') || 0), copy = u.searchParams.get('vc') === 'copy';
-  const args = ['-hide_banner', '-loglevel', 'error', ...ffHeaders(hdr, uaOf(u.searchParams.get('ua'))), '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '4'];
-  if (ss > 0) args.push('-ss', String(ss));
-  args.push('-i', target, '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn');
-  if (copy) args.push('-c:v', 'copy', '-avoid_negative_ts', 'make_zero'); else args.push('-c:v', 'libx264', '-preset', u.searchParams.get('live') ? 'ultrafast' : 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-vf', "scale='min(1920,iw)':-2");
-  args.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', 'pipe:1');
-  const p = spawn(FF, args, { windowsHide: true }); let sent = false, err = '';
-  p.stderr.on('data', d => { err += d; if (err.length > 4000) err = err.slice(-4000); });
-  p.stdout.once('data', () => { sent = true; });
+  const buildArgs = hw => {
+    const a = ['-hide_banner', '-loglevel', 'error', ...ffHeaders(hdr, uaOf(u.searchParams.get('ua'))), '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '4'];
+    if (hw) a.push('-hwaccel', 'auto'); // hardware decode when the machine has it; retried without on failure below
+    if (ss > 0) a.push('-ss', String(ss));
+    a.push('-i', target, '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn');
+    if (copy) a.push('-c:v', 'copy', '-avoid_negative_ts', 'make_zero'); else a.push('-c:v', 'libx264', '-preset', u.searchParams.get('live') ? 'ultrafast' : 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-vf', "scale='min(1920,iw)':-2");
+    a.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', 'pipe:1');
+    return a;
+  };
+  let p = null, sent = false, retried = false, err = '';
   res.writeHead(200, { 'content-type': 'video/mp4', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
-  p.stdout.pipe(res);
-  const kill = () => { try { p.kill('SIGKILL'); } catch {} }; res.on('close', kill); req.on('close', kill);
-  p.on('close', () => { if (!sent) console.error('ffmpeg:', err.trim().split('\n').slice(-2).join(' | ')); try { res.end(); } catch {} });
-  p.on('error', () => { try { res.end(); } catch {} });
+  const kill = () => { try { p && p.kill('SIGKILL'); } catch {} }; res.on('close', kill); req.on('close', kill);
+  const run = hw => {
+    err = ''; p = spawn(FF, buildArgs(hw && !copy), { windowsHide: true });
+    p.stderr.on('data', d => { err += d; if (err.length > 4000) err = err.slice(-4000); });
+    p.stdout.once('data', () => { sent = true; });
+    p.stdout.pipe(res, { end: false });
+    const again = () => hw && !copy && !sent && !retried; // hardware decode failed before producing anything: retry silently on CPU
+    p.on('close', () => { if (again()) { retried = true; return run(false); } if (!sent) console.error('ffmpeg:', err.trim().split('\n').slice(-2).join(' | ')); try { res.end(); } catch {} });
+    p.on('error', () => { if (again()) { retried = true; return run(false); } try { res.end(); } catch {} });
+  };
+  run(true);
 }
 
 function start(port = PORT) {

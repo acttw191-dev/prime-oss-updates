@@ -437,3 +437,17 @@ body[data-route=pl] #view{padding-top:44px}
 .pchip.on{background:#fff;color:#000;border-color:#fff}.pchip.on small{opacity:.6}
 .sfrom{color:#8f8fa8!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
 .stg i.sd{background:rgba(80,200,120,.22);color:#9be8b4;font-weight:700}
+
+/* v0.7.1 provider chips: wheel/drag/arrows scroll, edge fades, searchable full list */
+.pcbar{position:relative;display:flex;align-items:center;flex:none;padding:0 18px 12px;gap:6px}
+.pcbar .pchips{flex:1;min-width:0;padding:4px 2px;cursor:grab;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000,#000);mask-image:linear-gradient(90deg,#000,#000)}
+.pcbar.fl .pchips{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 36px,#000);mask-image:linear-gradient(90deg,transparent 0,#000 36px,#000)}
+.pcbar.fr .pchips{-webkit-mask-image:linear-gradient(90deg,#000,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000,#000 calc(100% - 36px),transparent)}
+.pcbar.fl.fr .pchips{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 36px,#000 calc(100% - 36px),transparent)}
+.pcbar .pchips:active{cursor:grabbing}
+.pcarr{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;font-size:18px;line-height:1;cursor:pointer;padding:0}.pcarr:hover{background:rgba(255,255,255,.22)}
+.pcmore{flex:none;border:1px solid rgba(255,255,255,.2);background:transparent;color:#ddd;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.pcmore:hover,.pcmore.on{background:#fff;color:#000}
+.pcdd{flex:none;margin:0 18px 12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);padding:10px}
+.pcq{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;font:inherit;font-size:13px;outline:none;margin-bottom:8px}
+.pcl{max-height:190px;overflow-y:auto}.pcli{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:#ddd;font:inherit;font-size:13px;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:left}.pcli:hover,.pcli:focus{background:rgba(255,255,255,.12);outline:none}.pcli.on{background:#fff;color:#000}.pcli small{opacity:.65}
+.pchip:focus-visible{outline:2px solid #fff;outline-offset:2px}

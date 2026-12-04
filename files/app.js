@@ -68,7 +68,7 @@ const LOADERS = {
     const ok = r.filter(Boolean); if (!ok.length) throw new Error('check your TMDB key'); return ok;
   },
   async addon(p) {
-    p.manifest = p.manifest || await jget(p.url);
+    if (!p.manifest) { p.manifest = await jget(p.url); manifestSave(p, p.manifest); } else jget(p.url).then(m => { p.manifest = m; manifestSave(p, m); }).catch(() => {});   // use the cached manifest now, refresh it in the background
     p.name = p.manifest.name || p.name;
     const res = [];
     for (const c of (p.manifest.catalogs || []).slice(0, p.maxCats || 99)) {
@@ -102,15 +102,27 @@ const LOADERS = {
   }
 };
 
+/* catalogs are cached per provider (stale-while-revalidate): the home screen shows at once, fresh data replaces it as each provider answers */
+const CKEY = 'pcache:v1:', MKEY = 'pmanifest:v1:';
+const slimItem = m => ({ id:m.id, type:m.type, name:m.name, poster:m.poster, background:m.background, logo:m.logo, releaseInfo:m.releaseInfo, imdbRating:m.imdbRating, year:m.year, genres:(m.genres||[]).slice(0,4), runtime:m.runtime, description:String(m.description||'').slice(0,300), src:m.src, pid:m.pid, group:m.group, url:m.url, headers:m.headers, chno:m.chno });
+const cacheSave = (p, cats) => { if (p.kind === 'm3u') return; try { localStorage.setItem(CKEY + p.id, JSON.stringify({ t:Date.now(), url:p.url, cats:cats.map(c => ({ title:c.title, sub:c.sub, type:c.type, items:c.items.slice(0, 40).map(slimItem) })) })); } catch {} };
+const cacheLoad = p => { if (p.kind === 'm3u') return null; try { const j = JSON.parse(localStorage.getItem(CKEY + p.id)); return j && j.url === p.url ? j.cats.map(c => ({ ...c, provider:p })) : null; } catch { return null; } };
+const manifestSave = (p, m) => { try { localStorage.setItem(MKEY + p.id, JSON.stringify({ url:p.url, m })); } catch {} };
+const manifestLoad = p => { try { const j = JSON.parse(localStorage.getItem(MKEY + p.id)); return j && j.url === p.url ? j.m : null; } catch { return null; } };
+const sortCats = () => catalogs.sort((a, b) => providers.indexOf(a.provider) - providers.indexOf(b.provider));
+let srT = 0;
+const softRender = () => { if (srT) return; srT = setTimeout(() => { srT = 0; if (!['home', 'movie', 'series', 'tv'].includes(route) || !$('#detail').classList.contains('hidden') || !$('#picker').classList.contains('hidden')) return; const v = $('#view'), st = v.scrollTop; render(); v.scrollTop = st; }, 250); };
+function hydrate(p) { if (p.kind === 'addon' && !p.manifest) { const m = manifestLoad(p); if (m) { p.manifest = m; p.name = m.name || p.name; } } }
+const refreshProvider = p => LOADERS[p.kind](p).then(cats => { if (!p.on) return; catalogs = catalogs.filter(c => c.provider !== p).concat(cats); cacheSave(p, cats); sortCats(); chips(); softRender(); })
+  .catch(e => toast(`${p.name || 'Provider'}: could not load (${e.message}) [Prime OSS v${APPV}]`));
 async function loadAll() {
-  $('#view').innerHTML = '<div class="spin"></div>';
-  catalogs = [];
-  await Promise.all(providers.filter(p => p.on).map(async p => {
-    try { catalogs.push(...await LOADERS[p.kind](p)); }
-    catch (e) { toast(`${p.name || 'Provider'}: could not load (${e.message}) [Prime OSS v${APPV}]`); }
-  }));
-  catalogs.sort((a,b)=> providers.indexOf(a.provider) - providers.indexOf(b.provider));
-  chips(); render();
+  const on = providers.filter(p => p.on); on.forEach(hydrate);
+  catalogs = []; let any = false;
+  on.forEach(p => { const c = cacheLoad(p); if (c && c.length) { catalogs.push(...c); any = true; } });
+  sortCats(); chips();
+  if (any) { render(); } else $('#view').innerHTML = '<div class="spin"></div>';
+  await Promise.all(on.map(refreshProvider));
+  chips(); if (!any) render(); else softRender();
 }
 function chips() {
   $('#chips').innerHTML = providers.filter(p=>p.on).map(p => `<span class="chip ${p.kind}">${esc(p.name)}</span>`).join('');
@@ -260,7 +272,10 @@ function renderProviders() {
      <div class="panel"><b>TMDB catalog</b> <span style="color:var(--dim);font-size:13px">${cfg.tmdbKeySet?'· key saved':'· free key from themoviedb.org/settings/api'}</span><div class="add"><input id="tkey" type="password" placeholder="TMDB API key or read access token"><button class="btn" id="tsave">${cfg.tmdbKeySet?'Replace key':'Save key'}</button></div></div>
      <div class="panel" style="color:var(--dim);font-size:13px">Control website: open <b>http://127.0.0.1:7777/admin</b> (or the Wi-Fi address shown there) to manage everything from a browser.</div>
      <div class="panel" style="color:var(--dim);font-size:13px">Tip: addons that give streams (e.g. ones that list direct video links) show up in the “Watch” list of any title. Torrent-only streams are not playable yet.</div>`;
-  v.querySelectorAll('.sw').forEach(s => s.onclick = () => { const p = providers[s.dataset.i]; p.on = !p.on; save(); renderProviders(); loadAll().then(()=>{ route='providers'; renderProviders(); }); });
+  v.querySelectorAll('.sw').forEach(s => s.onclick = () => { const p = providers[s.dataset.i]; p.on = !p.on; s.classList.toggle('on', p.on); save(); chips();   // instant: flip, save and update in the background, no reload
+    if (!p.on) { catalogs = catalogs.filter(c => c.provider !== p); softRender(); return; }
+    hydrate(p); const c = cacheLoad(p); if (c && c.length) { catalogs.push(...c); sortCats(); softRender(); }
+    refreshProvider(p); });
   v.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { providers.splice(b.dataset.del,1); save(); loadAll().then(()=>renderProviders()); });
   $('#aadd').onclick = async () => {
     let u = $('#aurl').value.trim().replace(/^stremio:\/\//,'https://'); if (!u) return;
@@ -783,7 +798,7 @@ $('#search').oninput = () => {
 
 const H = location.hash.slice(1); if (["movie","series","tv","pl","providers","updates","about","contact","settings","lib","search"].includes(H)) route = H;
 nav();
-pullProg().then(pullConfig).then(() => {}).then(loadAll).then(async () => { if (H==="sample") { providers.push({ id:"msamp", kind:"m3u", name:"Sample list", text:await (await fetch("/sample.m3u")).text(), pasted:true, url:"", on:true }); await save(); await loadAll(); route="tv"; nav(); render(); } if (H==="open") openItem(catalogs[0].items[1]); if (H==="tmdb") openItem(catalogs.find(c=>c.provider.kind==="tmdb"&&c.type==="series").items[0]); });
+Promise.all([pullProg(), pullConfig()]).then(() => {}).then(loadAll).then(async () => { if (H==="sample") { providers.push({ id:"msamp", kind:"m3u", name:"Sample list", text:await (await fetch("/sample.m3u")).text(), pasted:true, url:"", on:true }); await save(); await loadAll(); route="tv"; nav(); render(); } if (H==="open") openItem(catalogs[0].items[1]); if (H==="tmdb") openItem(catalogs.find(c=>c.provider.kind==="tmdb"&&c.type==="series").items[0]); });
 $('#sback').onclick = () => go('settings');
 $('#avatar').onclick = () => go('home');
 

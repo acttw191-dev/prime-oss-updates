@@ -278,12 +278,36 @@ function hlsDownload(d, first) {   // playlists (.m3u8) cannot be saved as a fil
     else { d.state = 'error'; d.err = code === 0 ? 'The stream gave only ' + Math.round(sz / 1024) + ' KB, not a full video' : (err.trim().split('\n').slice(-1)[0] || 'ffmpeg stopped').slice(0, 160); try { fs.rmSync(part, { force: true }); } catch {} }
     saveDL(); });
 }
+async function parDownload(d, total, ac, hdr, url, bad) {
+  const part = d.file + '.part', CH = 2 * 1048576, N = Math.ceil(total / CH), W = 8; hdr = { ...hdr }; delete hdr.range;
+  if (!Array.isArray(d.pdone)) d.pdone = []; const done = new Set(d.pdone); let fd;
+  try { fd = fs.openSync(part, fs.existsSync(part) && d.pdone.length ? 'r+' : 'w+'); fs.ftruncateSync(fd, total); } catch (e) { throw bad('Cannot write in the download folder: ' + (e.code || e.message)); }
+  const sz = i => Math.min(CH, total - i * CH), part_ = new Map(); let doneBytes = 0; for (const i of done) doneBytes += sz(i);
+  d.size = total; d.unit = ''; d.got = doneBytes; const q = []; for (let i = 0; i < N; i++) if (!done.has(i)) q.push(i);
+  let fail = null, t0 = Date.now(), b0 = d.got; const upd = () => { let p = 0; for (const v of part_.values()) p += v; d.got = doneBytes + p; };
+  const tm = setInterval(() => { const dt = Date.now() - t0; d.speed = Math.round((d.got - b0) / dt * 1000); t0 = Date.now(); b0 = d.got; }, 1500);
+  const work = async () => { while (!fail && q.length && !ac.signal.aborted) { const i = q.shift(); let ok = false;
+      for (let a = 0; a < 6 && !ok && !ac.signal.aborted; a++) { try { part_.set(i, 0); upd(); const st = i * CH, en = st + sz(i) - 1;
+          const r = await fetch(url, { headers: { ...hdr, range: 'bytes=' + st + '-' + en }, redirect: 'follow', signal: ac.signal }); if (r.status !== 206) throw new Error('HTTP ' + r.status);
+          const rd = r.body.getReader(); let pos = st; for (;;) { const x = await rd.read(); if (x.done) break; fs.writeSync(fd, x.value, 0, x.value.length, pos); pos += x.value.length; part_.set(i, pos - st); upd(); }
+          if (pos !== en + 1) throw new Error('short piece'); ok = true; } catch (e) { if (ac.signal.aborted) return; await new Promise(k => setTimeout(k, 800 * (a + 1))); } }
+      part_.delete(i); if (!ok) { fail = new Error('The host keeps dropping the connection'); return; } done.add(i); doneBytes += sz(i); d.pdone.push(i); upd(); if (d.pdone.length % 8 === 0) saveDL(); } };
+  try { await Promise.all(Array.from({ length: Math.min(W, q.length || 1) }, work)); } finally { clearInterval(tm); try { fs.closeSync(fd); } catch {} }
+  if (ac.signal.aborted) { d.state = 'paused'; d.speed = 0; d.ac = null; saveDL(); return; }
+  if (fail) throw fail; if (done.size < N) throw new Error('download incomplete');
+  const hd = Buffer.alloc(16); const f2 = fs.openSync(part, 'r'); fs.readSync(f2, hd, 0, 16, 0); fs.closeSync(f2); if (/^\s*(<|\{|#EXTM3U)/.test(hd.toString('latin1'))) { try { fs.rmSync(part, { force: true }); } catch {} d.pdone = []; throw bad('The host sent a web page or text, not a video. This source cannot be downloaded directly.'); }
+  fs.renameSync(part, d.file); d.state = 'done'; d.speed = 0; d.got = d.size = total; d.pdone = []; d.ac = null; saveDL();
+}
 function httpDownload(d) {
   if (d.ac || d.proc) return; if (d.hls) return hlsDownload(d);
-  const ac = d.ac = new AbortController(), part = d.file + '.part'; let have = 0; try { have = fs.statSync(part).size; } catch {}
+  const ac = d.ac = new AbortController(), part = d.file + '.part'; let have = 0; if (!Array.isArray(d.pdone)) { try { have = fs.statSync(part).size; } catch {} }
   d.state = 'downloading'; d.err = ''; const hdr = reqH(d.headers, d.ua === 'vlc' ? UA_VLC : UA_CHROME); if (have > 0) hdr.range = 'bytes=' + have + '-';
   const bad = m => { const e = new Error(m); e.final = true; return e; };
   (async () => {
+    if (have === 0) {   // many hosts slow down each single connection: when ranges work, the file is fetched in 4 MB pieces over 8 connections at once
+      try { const pr = await fetch(d.url, { headers: { ...hdr, range: 'bytes=0-0' }, redirect: 'follow', signal: ac.signal }), cr = /\/(\d+)$/.exec(pr.headers.get('content-range') || ''), pct = (pr.headers.get('content-type') || '').toLowerCase(); try { pr.body.cancel(); } catch {}
+        if (pr.status === 206 && cr && +cr[1] > 8388608 && !/^text\/|mpegurl|json|html|xml/.test(pct)) return await parDownload(d, +cr[1], ac, hdr, pr.url || d.url, bad); } catch (e) { if (e.final || ac.signal.aborted) throw e; }
+    }
     const r = await fetch(d.url, { headers: hdr, redirect: 'follow', signal: ac.signal }); if (!r.ok && r.status !== 206) throw bad('The host answered HTTP ' + r.status);
     const ct = (r.headers.get('content-type') || '').toLowerCase();
     if (/mpegurl/.test(ct) || /\.m3u8(\?|$)/i.test(r.url)) { try { r.body.cancel(); } catch {} d.ac = null; d.hls = true; d.file = d.file.replace(/\.[a-z0-9]+$/i, '.mkv'); return hlsDownload(d); }
@@ -334,7 +358,7 @@ async function dlApi(req, res, u) {
   }
   if (k === 'cancel' || k === 'remove') {
     const keep = k === 'remove' && d.state === 'done';   // "remove" on a finished item only clears the list entry, the file stays
-    if (d.kind === 'http') { d.state = keep ? d.state : 'cancelled'; try { d.ac && d.ac.abort(); } catch {} try { d.proc && d.proc.kill('SIGKILL'); } catch {} if (!keep) { try { fs.rmSync(d.file + '.part', { force: true }); } catch {} } }
+    if (d.kind === 'http') { d.state = keep ? d.state : 'cancelled'; try { d.ac && d.ac.abort(); } catch {} try { d.proc && d.proc.kill('SIGKILL'); } catch {} if (!keep) { for (let i = 0; i < 25; i++) { try { fs.rmSync(d.file + '.part', { force: true }); if (!fs.existsSync(d.file + '.part')) break; } catch {} await new Promise(k => setTimeout(k, 200)); } if (d.state !== 'done') { try { fs.rmSync(d.file, { force: true }); } catch {} } d.pdone = []; } }   // Windows keeps the file locked for a moment after the stop, so the delete retries
     else if (!keep && tPort) { try { await engGet('/dl/cancel?del=1&ih=' + d.ih); } catch {} }
     DL = DL.filter(x => x !== d); saveDL(); return send(res, 200, { ok: true });
   }

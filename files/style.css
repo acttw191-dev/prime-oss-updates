@@ -461,3 +461,43 @@ body[data-route=pl] #view{padding-top:44px}
 .dlb{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:11px;font-weight:600;cursor:pointer}.dlb:hover{background:#fff;color:#000}
 .dlbar,.dli{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:10px}.dlpath{font-size:13px;color:#bbb;word-break:break-all;margin-top:2px}.dlbtns{display:flex;gap:8px;flex:none}
 .dlt{flex:1;min-width:0}.dlt small{display:block;color:#aaa;margin:2px 0 6px}.dlprog{height:6px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.dlprog i{display:block;height:100%;background:linear-gradient(90deg,var(--p1),var(--p2))}.dlnote{color:#888;font-size:12px;margin-top:14px;max-width:640px}
+
+/* ===== v0.7.8 Settings glass cards + Appearance ===== */
+:root{--blur:18px;--rad:18px;--pmin:160px}
+.sgrid{display:flex;flex-direction:column;gap:14px;max-width:760px;grid-template-columns:none}
+.sitem{--c1:#7c5cff;position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;width:100%;padding:18px 22px 18px 26px;border-radius:var(--rad);color:#fff;font:inherit;text-align:left;cursor:pointer;
+  background:linear-gradient(120deg,color-mix(in srgb,var(--c1) 26%,transparent),rgba(255,255,255,.035) 70%);border:1px solid color-mix(in srgb,var(--c1) 48%,transparent);
+  -webkit-backdrop-filter:blur(var(--blur)) saturate(1.4);backdrop-filter:blur(var(--blur)) saturate(1.4);box-shadow:0 10px 34px -14px var(--c1),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .2s,box-shadow .2s,border-color .2s}
+.sitem::before{content:"";position:absolute;left:0;top:14%;bottom:14%;width:4px;border-radius:0 4px 4px 0;background:var(--c1);box-shadow:0 0 16px 2px var(--c1)}
+.sitem:hover{transform:translateX(4px);background:linear-gradient(120deg,color-mix(in srgb,var(--c1) 34%,transparent),rgba(255,255,255,.05) 70%);border-color:color-mix(in srgb,var(--c1) 75%,transparent);box-shadow:0 14px 40px -12px var(--c1),inset 0 1px 0 rgba(255,255,255,.16)}
+.sitem .stx{flex:1}.sitem .stx b{display:block;font-size:16px}.sitem .stx small{color:#c9c6e6;opacity:.8}.sitem .sarr{font-style:normal;font-size:28px;line-height:1;opacity:.55}
+.sc-providers{--c1:#a78bfa}.sc-appearance{--c1:#34d399}.sc-updates{--c1:#f59e0b}.sc-about{--c1:#38bdf8}.sc-contact{--c1:#f472b6}
+.g-appearance{--c1:#34d399;--c2:#22d3ee}
+.sitem .gi{width:48px;height:48px}
+.panel{border-radius:var(--rad);-webkit-backdrop-filter:blur(var(--blur));backdrop-filter:blur(var(--blur))}
+html .card .poster{border-radius:var(--rad)}
+html .grid{grid-template-columns:repeat(auto-fill,minmax(var(--pmin),1fr))}
+html[data-shape=circle] .gi{border-radius:50%}
+html[data-shape=round] .gi{border-radius:11px}
+html[data-shape=squircle] .gi{border-radius:36%}
+html[data-shape=hex] .gi{border-radius:0;clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);box-shadow:none}
+html[data-glow=off] .sitem,html[data-glow=off] .sitem:hover{box-shadow:none}html[data-glow=off] .sitem::before{box-shadow:none}html[data-glow=off] .card:hover .poster{box-shadow:none}
+html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{transition:none!important;animation:none!important}
+.apv{max-width:760px;display:flex;flex-direction:column;gap:14px}.aprev{display:flex;flex-direction:column;gap:14px}
+.apposters{display:flex;gap:12px}.apposters .card{flex:0 0 90px;width:90px;min-width:90px;animation:none}.pv1{background:linear-gradient(135deg,var(--p1),var(--p2))!important}.pv2{background:linear-gradient(160deg,#22d3ee,var(--p1))!important}.pv3{background:linear-gradient(200deg,var(--p2),#f59e0b)!important}
+.aps h3{margin:0 0 12px;font-size:14px;color:#cfcdea;font-weight:600}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}.apsw{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.15);background:var(--sw);cursor:pointer;padding:0;position:relative;display:grid;place-items:center;transition:transform .15s}
+.apsw:hover{transform:scale(1.12)}.apsw.on{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18),0 0 18px var(--sw)}
+.apsw.cust input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.apsw.cust span{color:#000;font-weight:800;mix-blend-mode:difference;color:#fff;pointer-events:none}
+.shapes{display:flex;gap:14px;flex-wrap:wrap}.shp{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:#fff;font:inherit;cursor:pointer}
+.shp.on{border-color:var(--p1);background:color-mix(in srgb,var(--p1) 18%,transparent)}.shp small{color:#cfcdea}
+.shp .gi[data-shape-demo=circle]{border-radius:50%!important;clip-path:none!important}.shp .gi[data-shape-demo=round]{border-radius:11px!important;clip-path:none!important}.shp .gi[data-shape-demo=squircle]{border-radius:36%!important;clip-path:none!important}
+.shp .gi[data-shape-demo=hex]{border-radius:0!important;clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)!important}
+.rng{display:block;margin-bottom:16px}.rng span{display:flex;justify-content:space-between;margin-bottom:8px;color:#cfcdea;font-size:14px}.rng b{color:#fff}
+.rng input{width:100%;accent-color:var(--p1)}
+.tg{display:flex;align-items:center;justify-content:space-between;padding:8px 0;cursor:pointer;color:#cfcdea;font-size:14px}.tg input{display:none}
+.tg i{width:44px;height:24px;border-radius:12px;background:#333;position:relative;transition:.2s;flex:none}.tg i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.tg input:checked+i{background:var(--p1)}.tg input:checked+i::after{left:23px}
+.seg{display:flex;align-items:center;gap:8px;margin-bottom:10px;color:#cfcdea;font-size:14px}.seg span{flex:1}
+.seg button{padding:8px 16px;border-radius:20px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#fff;font:inherit;cursor:pointer}.seg button.on{background:var(--p1);border-color:var(--p1)}
+.sitem .gi svg{width:26px;height:26px}

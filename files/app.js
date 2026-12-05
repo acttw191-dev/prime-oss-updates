@@ -135,10 +135,11 @@ const ICON = {
   movie:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/>',
   series:'<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="m10 9.5 5 2.5-5 2.5z"/><path d="M8 21h8"/>',
   tv:'<rect x="3" y="7" width="18" height="12" rx="2.5"/><path d="m8 3 4 4 4-4"/><circle cx="12" cy="13" r="1.6"/>',
-  updates:'<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/><path d="M12 8v5l3 2"/>',
-  about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
-  contact:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>',
-  providers:'<path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/>'
+  updates:'<path d="M12 2.5c3 2 4.5 5 4.5 8.5l-2 2.5h-5L7.5 11c0-3.5 1.5-6.5 4.5-8.5z"/><circle cx="12" cy="9" r="1.5"/><path d="M9.5 13.5 7 16l2 .5M14.5 13.5 17 16l-2 .5"/><path d="M10.5 17c0 2 .7 3.5 1.5 4.5.8-1 1.5-2.5 1.5-4.5"/>',
+  about:'<path d="m12 2.5 2.3 2.1 3.1-.4.9 3 2.7 1.6-1 2.9 1 2.9-2.7 1.6-.9 3-3.1-.4-2.3 2.1-2.3-2.1-3.1.4-.9-3L3 15.2l1-2.9-1-2.9 2.7-1.6.9-3 3.1.4z"/><path d="m12 8.2 1.1 2.3 2.5.3-1.8 1.7.5 2.5-2.3-1.2-2.3 1.2.5-2.5-1.8-1.7 2.5-.3z"/>',
+  appearance:'<path d="M12 3C7 3 3 6.800 3 11.500c0 3 2.200 4.500 4 4.500h1.500c1 0 1.500.8 1.500 1.500 0 .8-.5 1.500-.5 2.300 0 .9.8 1.200 2.500 1.200 5 0 9-3.800 9-8.500S17 3 12 3z"/><circle cx="7.500" cy="10.500" r="1.100" fill="currentColor"/><circle cx="11" cy="7" r="1.100" fill="currentColor"/><circle cx="15.500" cy="8" r="1.100" fill="currentColor"/>',
+  contact:'<path d="M4 5.5h16V16H10l-4.500 3.500V16H4z"/><path d="M9.500 9l-2 2 2 2M14.500 9l2 2-2 2"/>',
+  providers:'<circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="5" cy="7" r="1.8"/><circle cx="19.500" cy="8" r="1.8"/><circle cx="12" cy="20" r="1.8"/><path d="M6.500 8l3.600 2.600M18 9l-4 2.400M12 18.200v-3.800"/>'
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON[k]||''}</svg>`;
 Object.assign(ICON, {
@@ -151,7 +152,7 @@ Object.assign(ICON, {
 const NAV = [['home','Home'],['search','Search'],['lib','Library'],['movie','Movies'],['series','Series'],['tv','Live TV'],['pl','My Playlist'],['downloads','Downloads'],['settings','Settings']];
 ICON.downloads = '<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>';
 ICON.pl = '<rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/><path d="M7.5 8.5h6M7.5 12h9"/>';
-const SUB = ['providers','updates','about','contact'];
+const SUB = ['providers','appearance','updates','about','contact'];
 function nav() {
   document.body.dataset.route = route;
   $('#rail .rl').innerHTML = NAV.map(([k,l]) => `<button class="ri ${k==='settings'?'bot':''} ${route===k||(k==='settings'&&SUB.includes(route))?'on':''}" data-r="${k}" title="${l}">${svg(k)}<span class="tip">${l}</span></button>`).join('');
@@ -194,9 +195,46 @@ function drawHero() {
   c.querySelector('[data-hero]').onclick = () => openItem(h);
   el.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i === heroIdx % heroList.length));
 }
+/* ---------- appearance: saved on this PC, applied instantly ---------- */
+const THEME_DEF = { accent: '#7c5cff', shape: 'round', blur: 18, rad: 18, glow: true, motion: true, poster: 'm' };
+const ACCENTS = [['Violet', '#7c5cff'], ['Pink', '#ff4d8d'], ['Cyan', '#22d3ee'], ['Emerald', '#34d399'], ['Amber', '#f59e0b'], ['Crimson', '#ef4444'], ['Sky', '#38bdf8'], ['Lime', '#a3e635']];
+const getTheme = () => ({ ...THEME_DEF, ...LS.get('prime.theme', {}) });
+function hexHsl(h) { const n = parseInt(h.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let hh = 0, ss = 0; if (mx !== mn) { const d = mx - mn; ss = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh *= 60; } return [hh, ss * 100, l * 100]; }
+function applyTheme(t = getTheme()) {
+  const R = document.documentElement, [h, sa, l] = hexHsl(/^#[0-9a-f]{6}$/i.test(t.accent) ? t.accent : THEME_DEF.accent);
+  R.style.setProperty('--p1', t.accent); R.style.setProperty('--p2', `hsl(${Math.round(h + 42) % 360} ${Math.round(Math.max(60, sa))}% ${Math.round(Math.min(68, Math.max(55, l)))}%)`);
+  R.style.setProperty('--blur', t.blur + 'px'); R.style.setProperty('--rad', t.rad + 'px'); R.style.setProperty('--pmin', { s: '130px', m: '160px', l: '200px' }[t.poster] || '160px');
+  R.dataset.shape = t.shape; R.dataset.glow = t.glow ? 'on' : 'off'; R.dataset.motion = t.motion ? 'on' : 'off';
+}
+applyTheme();
+function renderAppearance() {
+  const v = $('#view'), head = `<h2><span class="gi g-appearance" style="width:38px;height:38px">${svg('appearance')}</span>Appearance <small>make Prime OSS yours</small></h2>`;
+  const paint = () => { const t = getTheme(), isPre = ACCENTS.some(a => a[1] === t.accent);
+    v.innerHTML = head + `<div class="apv"><div class="aprev"><button class="sitem sc-providers" tabindex="-1"><span class="gi g-providers">${svg('providers')}</span><span class="stx"><b>Preview</b><small>This is how your cards look</small></span><i class="sarr">\u203A</i></button><div class="apposters"><div class="card"><div class="poster pv1"></div></div><div class="card"><div class="poster pv2"></div></div><div class="card"><div class="poster pv3"></div></div></div></div>
+    <div class="panel aps"><h3>Accent color</h3><div class="swatches">${ACCENTS.map(([n, c]) => `<button class="apsw ${t.accent === c ? 'on' : ''}" data-ac="${c}" title="${n}" style="--sw:${c}"></button>`).join('')}<label class="apsw cust ${isPre ? '' : 'on'}" title="Custom color" style="--sw:${t.accent}"><input type="color" id="apc" value="${t.accent}"><span>+</span></label></div></div>
+    <div class="panel aps"><h3>Icon shape</h3><div class="shapes">${[['circle', 'Circle'], ['round', 'Rounded'], ['squircle', 'Squircle'], ['hex', 'Hexagon']].map(([k, n]) => `<button class="shp ${t.shape === k ? 'on' : ''}" data-sh="${k}"><span class="gi g-appearance" data-shape-demo="${k}">${svg('appearance')}</span><small>${n}</small></button>`).join('')}</div></div>
+    <div class="panel aps"><h3>Glass cards</h3>
+      <label class="rng"><span>Blur <b id="bv">${t.blur}px</b></span><input type="range" id="apb" min="0" max="40" value="${t.blur}"></label>
+      <label class="rng"><span>Corner roundness <b id="rv">${t.rad}px</b></span><input type="range" id="apr" min="4" max="30" value="${t.rad}"></label>
+      <label class="tg"><span>Glow on cards and edges</span><input type="checkbox" id="apg" ${t.glow ? 'checked' : ''}><i></i></label></div>
+    <div class="panel aps"><h3>Layout and motion</h3><div class="seg" id="apps"><span>Poster size</span>${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([k, n]) => `<button class="${t.poster === k ? 'on' : ''}" data-ps="${k}">${n}</button>`).join('')}</div>
+      <label class="tg"><span>Animations and hover effects</span><input type="checkbox" id="apm" ${t.motion ? 'checked' : ''}><i></i></label></div>
+    <div class="add"><button class="btn" id="apreset" style="background:#222;box-shadow:none">Reset to default</button></div></div>`;
+    const set = p => { LS.set('prime.theme', { ...getTheme(), ...p }); applyTheme(); };
+    v.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => { set({ accent: b.dataset.ac }); paint(); });
+    $('#apc').oninput = e => { set({ accent: e.target.value }); v.querySelectorAll('.apsw.on').forEach(x => x.classList.remove('on')); e.target.parentNode.classList.add('on'); e.target.parentNode.style.setProperty('--sw', e.target.value); };
+    v.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => { set({ shape: b.dataset.sh }); paint(); });
+    $('#apb').oninput = e => { set({ blur: +e.target.value }); $('#bv').textContent = e.target.value + 'px'; };
+    $('#apr').oninput = e => { set({ rad: +e.target.value }); $('#rv').textContent = e.target.value + 'px'; };
+    $('#apg').onchange = e => set({ glow: e.target.checked }); $('#apm').onchange = e => set({ motion: e.target.checked });
+    v.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { set({ poster: b.dataset.ps }); paint(); });
+    $('#apreset').onclick = () => { LS.set('prime.theme', {}); applyTheme(); paint(); toast('Appearance reset'); };
+  };
+  paint();
+}
 function renderSettings() {
-  const t = [['providers','Providers','Addons, M3U lists and TMDB'],['updates','Updates','Over-the-air updates'],['about','About','Version and credits'],['contact','Contact developers','Bugs and ideas']];
-  $('#view').innerHTML = `<h2>Settings</h2><div class="sgrid">${t.map(([k,a,b]) => `<button class="sitem" data-go="${k}"><span class="gi g-${k}">${svg(k)}</span><span><b>${a}</b><small>${b}</small></span></button>`).join('')}</div>`;
+  const t = [['providers','Providers','Addons, M3U lists and TMDB'],['appearance','Appearance','Colors, icon shape and glass'],['updates','Updates','Over-the-air updates'],['about','About','Version and credits'],['contact','Contact developers','Bugs and ideas']];
+  $('#view').innerHTML = `<h2>Settings</h2><div class="sgrid">${t.map(([k,a,b]) => `<button class="sitem sc-${k}" data-go="${k}"><span class="gi g-${k}">${svg(k)}</span><span class="stx"><b>${a}</b><small>${b}</small></span><i class="sarr">${'\u203A'}</i></button>`).join('')}</div>`;
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 }
 function render() {
@@ -205,6 +243,7 @@ function render() {
   if (route === 'pl') return renderPlaylist();
   if (route === 'downloads') return renderDownloads();
   if (route === 'providers') return renderProviders();
+  if (route === 'appearance') return renderAppearance();
   if (SUB.includes(route)) return renderInfo(route);
   if (route === 'settings') return renderSettings();
   if (route === 'lib') {

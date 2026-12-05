@@ -1,6 +1,6 @@
 {
-  "version": "0.7.7",
-  "notes": "Activation code lock screen, private update feed",
+  "version": "0.7.8",
+  "notes": "New Settings design and Appearance tab (colors, icon shape, glass, poster size)",
   "minShell": "0.5.8",
   "files": [
     {
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "8ffa6152847d68ae1c725b3a289f43b62d064907e14b3dbcf7bef36ac0121059",
+      "sha256": "837b60cd4e560fe6301a191910ca61cd62ace5a1ba8851f820267fc509fc3aaf",
       "url": "files/app.js"
     },
     {
@@ -60,7 +60,7 @@
     },
     {
       "path": "style.css",
-      "sha256": "f77a137dc5624f6f0c5b9266e7b435ef9c3e6f6cc8dddd38b489e469c481c22b",
+      "sha256": "80ba7fb67dffb098926d984201136f7a7df4d552845106723408cad10e04539c",
       "url": "files/style.css"
     },
     {
@@ -79,5 +79,5 @@
       "url": "files/server.js"
     }
   ],
-  "sig": "BffSGUXL50GspxUJ1kw4ip2fyKjzf+UNptTgiOfap1pPOf3smumpu2O3MxGLzhZevXgREbiMQukhHyZaoNPFCQ=="
+  "sig": "M44zIZj8mGg3ofUvJtnJbc/jILD/Goj1hUTqnJ/ljNUEtDbW9GSqJcDj24Iew7MhVg9V9rg9BX9liqwyZZVNCQ=="
 }

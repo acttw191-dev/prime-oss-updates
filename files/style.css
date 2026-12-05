@@ -451,3 +451,7 @@ body[data-route=pl] #view{padding-top:44px}
 .pcq{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;font:inherit;font-size:13px;outline:none;margin-bottom:8px}
 .pcl{max-height:190px;overflow-y:auto}.pcli{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:#ddd;font:inherit;font-size:13px;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:left}.pcli:hover,.pcli:focus{background:rgba(255,255,255,.12);outline:none}.pcli.on{background:#fff;color:#000}.pcli small{opacity:.65}
 .pchip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* v0.7.3 loading screen: live torrent progress + Cancel */
+#ptprog{font-size:13px;color:rgba(255,255,255,.8);margin:0 0 10px;min-height:16px}
+#pcancel{pointer-events:auto;cursor:pointer;margin:2px 0 12px;padding:9px 26px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:14px;font-weight:600}#pcancel:hover{background:#fff;color:#000}

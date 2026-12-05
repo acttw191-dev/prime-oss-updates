@@ -1,0 +1,78 @@
+{
+  "version": "0.7.6",
+  "notes": "Faster downloads (8 parallel connections), Downloads list no longer flashes, Cancel deletes partial files",
+  "minShell": "0.5.8",
+  "files": [
+    {
+      "path": "admin.html",
+      "sha256": "adbf3335b0b36a4c5d88da68b6adc755d1f207fd53885d9ba984320dfe18f185",
+      "url": "files/admin.html"
+    },
+    {
+      "path": "app.js",
+      "sha256": "8ffa6152847d68ae1c725b3a289f43b62d064907e14b3dbcf7bef36ac0121059",
+      "url": "files/app.js"
+    },
+    {
+      "path": "index.html",
+      "sha256": "0542f1eab01cd123982fc47554f4e22efba4bd7faa91ddd58bb31193c22fb999",
+      "url": "files/index.html"
+    },
+    {
+      "path": "logo-mark.svg",
+      "sha256": "883e715808164e272db9f2cd15301eece9249d8a7005bb745fc34c32857e4e95",
+      "url": "files/logo-mark.svg"
+    },
+    {
+      "path": "logo-mini-bare.svg",
+      "sha256": "46157547e324b6a54d5205756812bdc41207a00a1f6af2ecd86ff82d8aaf8a6d",
+      "url": "files/logo-mini-bare.svg"
+    },
+    {
+      "path": "logo-mini.svg",
+      "sha256": "dca5ee6268d9cc1086034ebf70c36837089d8f002a0eb67bff67ac562fd768af",
+      "url": "files/logo-mini.svg"
+    },
+    {
+      "path": "logo.svg",
+      "sha256": "d6afb2c240de0af7410646ae3ce1a69d67cc47f90f0fcd5abed12c5edcf85c38",
+      "url": "files/logo.svg"
+    },
+    {
+      "path": "meta.js",
+      "sha256": "1659df085920e8931a901af92155faaa3149a0a5cf91aec8799733133a223282",
+      "url": "files/meta.js"
+    },
+    {
+      "path": "playlist.js",
+      "sha256": "de0239f3446a2302ae62b6179658bfceb67358fb4906fa98c0dbdcaf564ba8c8",
+      "url": "files/playlist.js"
+    },
+    {
+      "path": "sample.m3u",
+      "sha256": "8c72f3310903542e2f0e42e504e36b704445edf6e0b2ce10f4107d5eea0398ab",
+      "url": "files/sample.m3u"
+    },
+    {
+      "path": "style.css",
+      "sha256": "f77a137dc5624f6f0c5b9266e7b435ef9c3e6f6cc8dddd38b489e469c481c22b",
+      "url": "files/style.css"
+    },
+    {
+      "path": "vendor/hls.min.js",
+      "sha256": "cfc70cc9e9fc63d071919e087670abc760c8fd1bc889b88588026e4d22193bbe",
+      "url": "files/vendor/hls.min.js"
+    },
+    {
+      "path": "vendor/mpegts.min.js",
+      "sha256": "44d9080131b16bd63919f6f1e1023fd96921f1fcd529daf97e647a56f447756c",
+      "url": "files/vendor/mpegts.min.js"
+    },
+    {
+      "path": "server.js",
+      "sha256": "fdc21911871cae8a3de617ffa637ef263188084dec8c1192cde0ee77e86a9235",
+      "url": "files/server.js"
+    }
+  ],
+  "sig": "GoYbR1daHd381TEyWm7o4yuAEgYCRoJsfPCrYBeO0oKVz6foV3GLAYUhfXl20tjTg0Cemc5WlwqIpYQqJpbsBw=="
+}

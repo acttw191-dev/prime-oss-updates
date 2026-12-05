@@ -1,6 +1,6 @@
 {
-  "version": "0.7.2",
-  "notes": "Sources: no cap on how many sources, addons or results are shown. Every addon is asked at once with its own timer and its own connection, results stream in, long lists load as you scroll.",
+  "version": "0.7.3",
+  "notes": "Lighter playback: GPU (NVENC) conversion, low-priority ffmpeg, one conversion at a time, live torrent progress and a Cancel button on the loading screen, stops after 6 failed sources.",
   "minShell": "0.0.0",
   "files": [
     {
@@ -10,12 +10,12 @@
     },
     {
       "path": "app.js",
-      "sha256": "cfd940e736264633d65980f1ddda1c216de50810aebdc4ea838d09bf6321ceff",
+      "sha256": "3b9d5447d03b7fb1b7249855c1d59f42a1ad2f5547532efca126417c75475bcc",
       "url": "files/app.js"
     },
     {
       "path": "index.html",
-      "sha256": "f1f48f2d7a6c90668b1c4ca5edf74fa9563ff6b65945ef4d166a215c6bb70489",
+      "sha256": "82cc3f4132b86ebc512f95464edb6321a23707813ca39bcad96111c6f592ba8f",
       "url": "files/index.html"
     },
     {
@@ -55,7 +55,7 @@
     },
     {
       "path": "style.css",
-      "sha256": "6fbc11c6c911e256c34929bb116c7e68be7b3fff32d963a24373761e22c4cd4d",
+      "sha256": "2ef87ceecbfb2e522630c83f9939e05015ab21b889434e84cd59f87630befe8d",
       "url": "files/style.css"
     },
     {
@@ -70,9 +70,9 @@
     },
     {
       "path": "server.js",
-      "sha256": "b8e4071ba72e609e39f23b889ce43415043e18939aa800214e2fe0a8c4063fba",
+      "sha256": "426afb3fda120d33379b5db22431832d3ab3ffa8a236f458b5cf8f33c639eaa4",
       "url": "files/server.js"
     }
   ],
-  "sig": "jvc+Cji+cylUd7UeqqTKJH06HZh+C8yKZ9snLSQx7O0OkJBwvvI3PKbem06BNPqgVoLWjlr2J9nhiBTes/qoAQ=="
+  "sig": "jEPLXSOCdsCtV2k3PW4ownoiZw0PHHifDzO30p/NsHACsvH8C7tUdpHRdtnnwGFESPGRDWZf6WYUYQ6tO2SSDQ=="
 }

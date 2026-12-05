@@ -696,8 +696,8 @@ function planFor(s) {
   const add = (m, src, label) => A.push({ m, src, label });
   if (k === 'hls') { if (!px) add('hls', s.url, 'HLS direct'); add('hls', sUrl(s, 'hls'), 'HLS via proxy'); }
   else if (k === 'ts') { if (!px) add('ts', s.url, 'MPEG-TS direct'); add('ts', sUrl(s), 'MPEG-TS via proxy'); if (s.live) add('hls', sUrl(s, 'hls'), 'HLS via proxy'); }
-  else if (k === 'mkv' || k === 'avi' || k === 'flv') { if (!px && k === 'mkv' && !s.notWebReady && !heavyFmt(s)) add('direct', s.url, 'direct'); }
-  else { if (!px && !s.notWebReady && !heavyVideo(s)) { add('direct', s.url, 'direct'); add('direct', sUrl(s), 'via proxy'); } }
+  else if (k === 'mkv' || k === 'avi' || k === 'flv') { if (k === 'mkv' && !s.notWebReady && !heavyFmt(s)) { if (!px) add('direct', s.url, 'direct'); add('direct', sUrl(s), 'via proxy'); } }
+  else { if (!s.notWebReady && !heavyVideo(s)) { if (!px) add('direct', s.url, 'direct'); add('direct', sUrl(s), 'via proxy'); } }   // sources that need special headers or a VLC identity play straight through the local proxy (it adds them) instead of waiting for a full video conversion; a bad codec still falls back to compatibility mode on its own
   add('tc', '', 'compatibility mode');
   return A;
 }
@@ -730,7 +730,9 @@ async function startSource(i, at) {
   s.kind = sn.kind || 'unknown'; s.ua = sn.ua || 'chrome';
   const why = sniffWhy(sn);
   if (why) { reasons.push(why); if (sn.status === 401 || sn.status === 403) markBad(s.url); return nextSource(); }
-  att = planFor(s); attI = 0; runAttempt();
+  att = planFor(s); attI = 0;
+  if (att[0] && att[0].m === 'tc' && !s.live && !s.probe && !s.probeP) { s.probeP = fetch('/api/probe?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '') + (s.ua && s.ua !== 'chrome' ? '&ua=' + encodeURIComponent(s.ua) : '')).then(r => r.json()).catch(() => ({})).then(p => (s.probe = p)); }   // conversion is the first plan: start reading the codec info now, not after the screen says Loading
+  runAttempt();
 }
 function nextSource() {
   const last = reasons[reasons.length - 1] || 'unknown problem', failed = { ...curSrc, why: last }; (nextSource.log = nextSource.log || []).push(`Source ${chainI + 1}${curSrc.from ? ' (' + curSrc.from + ')' : ''}: ${reasons.join('; ')}`); nextSource.n = (nextSource.n || 0) + 1;
@@ -751,7 +753,7 @@ async function runAttempt() {
   tcOn = false; tcOff = 0; tcDur = 0; v.removeAttribute('src');
   if (a.m === 'tc') {
     if (!caps.ffmpeg) return fail('not available in this build');
-    const pr = s.live ? {} : (s.probe || (s.probe = await fetch('/api/probe?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '') + (s.ua && s.ua !== 'chrome' ? '&ua=' + encodeURIComponent(s.ua) : '')).then(r => r.json()).catch(() => ({}))));
+    const pr = s.live ? {} : (s.probe || (s.probeP ? await s.probeP : (s.probe = await fetch('/api/probe?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '') + (s.ua && s.ua !== 'chrome' ? '&ua=' + encodeURIComponent(s.ua) : '')).then(r => r.json()).catch(() => ({})))));
     if (my !== tryGen) return; s.codecs = pr.v ? `video ${pr.v}${pr.v10 ? ' 10-bit' : ''}${pr.a ? ', audio ' + pr.a : ''}` : '';
     if (pr.error && !pr.v && !s.live) return fail(pr.error.replace(/^\d+ /, 'host says ') + ' (no readable video)');
     const copy = !s.live && pr.v === 'h264' && !pr.v10; tcOn = true; tcOff = at > 10 ? at : 0; tcDur = pr.duration || 0; tcBuild = ss => tcUrl(s, ss, copy);

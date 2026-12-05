@@ -148,7 +148,8 @@ Object.assign(ICON, {
   back:'<path d="M19 12H5M11 5l-7 7 7 7"/>', dots:'<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
   play:'<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>'
 });
-const NAV = [['home','Home'],['search','Search'],['lib','Library'],['movie','Movies'],['series','Series'],['tv','Live TV'],['pl','My Playlist'],['settings','Settings']];
+const NAV = [['home','Home'],['search','Search'],['lib','Library'],['movie','Movies'],['series','Series'],['tv','Live TV'],['pl','My Playlist'],['downloads','Downloads'],['settings','Settings']];
+ICON.downloads = '<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>';
 ICON.pl = '<rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/><path d="M7.5 8.5h6M7.5 12h9"/>';
 const SUB = ['providers','updates','about','contact'];
 function nav() {
@@ -202,6 +203,7 @@ function render() {
   clearInterval(heroT); nav();
   const v = $('#view'), q = $('#search').value.trim().toLowerCase();
   if (route === 'pl') return renderPlaylist();
+  if (route === 'downloads') return renderDownloads();
   if (route === 'providers') return renderProviders();
   if (SUB.includes(route)) return renderInfo(route);
   if (route === 'settings') return renderSettings();
@@ -643,7 +645,7 @@ function tpoll(s) {   // real torrent progress on the loading screen: peers, spe
   const u = s.url.replace('/stream?', '/status?'), t0 = Date.now(); let miss = 0;
   const tick = async () => { if (curSrc !== s || s.started || $('#pload').classList.contains('hidden')) { if (s.started) clearInterval(tpT); return; }
     try { const r = await fetch(u); if (!r.ok) throw 0; const j = await r.json();
-      e.textContent = j.state === 'starting' ? `Finding peers… ${Math.round((Date.now() - t0) / 1000)}s` : `${j.peers} peers · ${mb(j.speed)} MB/s · ${Math.round((j.progress || 0) * 100)}% of the file downloaded${j.size ? ' (' + mb(j.size) + ' MB)' : ''}`; }
+      e.innerHTML = j.state === 'starting' ? `Finding peers… ${Math.round((Date.now() - t0) / 1000)}s` : j.cache != null ? `Streaming, not saving · ${j.peers} peers · ${mb(j.speed)} MB/s · ${mb(j.cache)} MB buffered<br><small>Only the part being watched is fetched and held in memory (max ${mb(j.cap)} MB). Nothing is written to your disks.</small>` : `${j.peers} peers · ${mb(j.speed)} MB/s · ${Math.round((j.progress || 0) * 100)}% of the file downloaded${j.size ? ' (' + mb(j.size) + ' MB)' : ''}`; }
     catch { if (++miss > 2) e.textContent = `Waiting for the torrent… ${Math.round((Date.now() - t0) / 1000)}s`; } };
   tick(); tpT = setInterval(tick, 1000);
 }
@@ -750,7 +752,7 @@ function setT(t) {
 }
 function play(url, title, ctx, opts) {
   opts = opts || {}; const v = V(); closePicker();
-  chain = [{ torrent: !!opts.torrent, url, headers: opts.headers, notWebReady: opts.notWebReady, from: opts.from, label: opts.label, q: opts.q, live: !!(ctx && ctx.type === 'tv') }, ...(opts.alts || [])]; nextSource.log = []; nextSource.n = 0; $('#pcancel').onclick = () => closePlayer();
+  chain = [{ torrent: !!opts.torrent, url, headers: opts.headers, notWebReady: opts.notWebReady, from: opts.from, label: opts.label, q: opts.q, live: !!(ctx && ctx.type === 'tv') }, ...(opts.alts || [])]; nextSource.log = []; nextSource.n = 0; $('#pdl').onclick = () => startDownload(curSrc || chain[0], $('#ptitle').textContent); $('#pdl').classList.toggle('hidden', !!(ctx && ctx.type === 'tv')); $('#pcancel').onclick = () => closePlayer();
   curCtx = ctx || null; curUrl = url; lastSave = 0;
   const saved = prog[pkey()]; const at = saved && !saved.done && saved.time > 10 ? saved.time : 0;
   $('#player').classList.remove('hidden'); $('#player').classList.add('loading'); $('#ptitle').textContent = title; $('#perr').style.display = 'none';
@@ -767,7 +769,7 @@ function play(url, title, ctx, opts) {
   v.querySelectorAll('track').forEach(t => t.remove()); blobUrls.forEach(URL.revokeObjectURL); blobUrls = []; pendingSubs = []; closeMenus(); seriesNav();
   drawCC(); syncUI(); showUI(); startSource(0, at); setTimeout(() => loadAddonSubs(false), 600);
 }
-function closePlayer() { clearInterval(tpT); const v = V(); saveProg(true); runGen++; tryGen++; engineOff(); v.pause(); v.removeAttribute('src'); v.load(); v.querySelectorAll('track').forEach(t => t.remove()); tcOn = false; if (document.fullscreenElement) document.exitFullscreen(); ploadHide(); $('#pstat').classList.add('hidden'); $('#player').classList.remove('live', 'buffering'); $('#player').classList.add('hidden'); }
+function closePlayer() { clearInterval(tpT); if (chain.some(x => x.torrent)) fetch('/api/torrent/stop').catch(() => {}); const v = V(); saveProg(true); runGen++; tryGen++; engineOff(); v.pause(); v.removeAttribute('src'); v.load(); v.querySelectorAll('track').forEach(t => t.remove()); tcOn = false; if (document.fullscreenElement) document.exitFullscreen(); ploadHide(); $('#pstat').classList.add('hidden'); $('#player').classList.remove('live', 'buffering'); $('#player').classList.add('hidden'); }
 
 /* ---------- source picker ---------- */
 let pickGen = 0;
@@ -779,6 +781,31 @@ const sizeOf = s => { if (s.size) return fmtSize(s.size); const m = String(s.tit
 const TAGS = [[/hdr10\+?|\bhdr\b/i, 'HDR'], [/dolby.?vision|\bdv\b/i, 'DV'], [/hevc|x265|h\.?265/i, 'HEVC'], [/10.?bit/i, '10-bit'], [/atmos/i, 'Atmos'], [/remux/i, 'REMUX'], [/blu.?ray|bdrip/i, 'BluRay'], [/web.?dl|webrip/i, 'WEB'], [/e?ac3|dd\+|dts/i, 'AC3/DTS']];
 const tagsOf = s => { const t = String(s.name || '') + ' ' + String(s.title || ''); return TAGS.filter(([r]) => r.test(t)).map(x => x[1]); };
 function closePicker() { pickGen++; const p = $('#picker'); if (p) p.classList.add('hidden'); }
+/* ---------- downloads (explicit, kept on disk) ---------- */
+let dlT = 0;
+async function startDownload(s, title) {
+  if (!s || !s.url || s.live) return toast('This source cannot be downloaded');
+  try { const r = await fetch('/api/dl/start?url=' + encodeURIComponent(s.url) + '&title=' + encodeURIComponent(title || 'video') + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '') + (s.ua && s.ua !== 'chrome' ? '&ua=' + encodeURIComponent(s.ua) : ''), { method: 'GET' }); const j = await r.json(); if (!r.ok) return toast(j.error || 'Could not start the download');
+    toast('Download started. Find it under Downloads in the left bar.'); } catch { toast('Could not start the download'); }
+}
+const fmtB = n => n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(0) + ' MB' : Math.round(n / 1024) + ' KB';
+async function renderDownloads() {
+  const v = $('#view'); clearInterval(dlT);
+  v.innerHTML = `<h2>Downloads <small>saved on this PC, kept until you delete them</small></h2><div class="panel dlbar"><div><b>Folder</b><div class="dlpath" id="dldir">…</div></div><div class="dlbtns"><button class="pill" id="dlopen">Open folder</button><button class="pill" id="dlchg">Change folder</button></div></div><div id="dlchgbox" class="panel hidden"><div id="dldrives" style="margin-bottom:8px"></div><input id="dlnew" style="width:100%;box-sizing:border-box" placeholder="Full path, e.g. D:\\Movies"><div style="margin-top:8px"><button class="pill" id="dlsave">Save folder</button> <small id="dlerr" style="color:#ffb4c8"></small></div></div><div id="dllist"></div><div class="dlnote">Streaming does not save anything: it only holds the part you are watching in memory, nothing is written to disk. Only items you press Download on are kept here.</div>`;
+  const act = async (a, id) => { await fetch('/api/dl/' + a + '?id=' + id).catch(() => {}); paint(); };
+  const paint = async () => {
+    if (route !== 'downloads') return clearInterval(dlT);
+    let j; try { j = await (await fetch('/api/dl/list')).json(); } catch { return; } if (!$('#dllist')) return;
+    $('#dldir').textContent = j.dir;
+    $('#dllist').innerHTML = j.items.length ? j.items.slice().reverse().map(d => { const pct = d.size ? Math.min(100, d.got / d.size * 100) : 0, st = { starting: 'Starting…', downloading: 'Downloading', paused: 'Paused', done: 'Finished', error: 'Failed' }[d.state] || d.state;
+      return `<div class="panel dli"><div class="dlt"><b>${esc(d.title)}</b><small>${st}${d.state === 'downloading' ? ` · ${fmtB(d.speed)}/s${d.kind === 'torrent' ? ' · ' + d.peers + ' peers' : ''}` : ''}${d.size ? ` · ${fmtB(d.got)} of ${fmtB(d.size)}` : ''}${d.err ? ' · ' + esc(d.err) : ''}</small><div class="dlprog"><i style="width:${d.state === 'done' ? 100 : pct}%"></i></div></div><div class="dlbtns">${d.state === 'downloading' || d.state === 'starting' ? `<button class="pill" data-a="pause" data-id="${d.id}">Pause</button>` : ''}${d.state === 'paused' || d.state === 'error' ? `<button class="pill" data-a="resume" data-id="${d.id}">${d.state === 'error' ? 'Retry' : 'Resume'}</button>` : ''}${d.state === 'done' ? `<button class="pill" data-a="open" data-id="${d.id}">Show file</button><button class="pill" data-a="remove" data-id="${d.id}">Clear</button>` : `<button class="pill" data-a="cancel" data-id="${d.id}">Cancel</button>`}</div></div>`; }).join('') : '<div class="empty">No downloads yet. Press the download button on a source or in the player.</div>';
+    document.querySelectorAll('#dllist [data-a]').forEach(b => b.onclick = () => act(b.dataset.a, b.dataset.id));
+  };
+  $('#dlopen').onclick = () => fetch('/api/dl/open?id=none').catch(() => {});
+  $('#dlchg').onclick = async () => { $('#dlchgbox').classList.toggle('hidden'); try { const j = await (await fetch('/api/dl/drives')).json(); $('#dldrives').innerHTML = j.drives.map(d => `<button class="pill" data-p="${esc(d.path)}" style="margin:0 6px 6px 0">${esc(d.root)} ${fmtB(d.free)} free${d.system ? ' (system drive)' : ''}</button>`).join(''); document.querySelectorAll('#dldrives [data-p]').forEach(b => b.onclick = () => { $('#dlnew').value = b.dataset.p; $('#dlsave').click(); }); } catch {} };
+  $('#dlsave').onclick = async () => { const r = await fetch('/api/dl/dir?set=' + encodeURIComponent($('#dlnew').value.trim())), j = await r.json(); if (!r.ok) $('#dlerr').textContent = j.error; else { $('#dlerr').textContent = ''; $('#dlchgbox').classList.add('hidden'); toast('Download folder saved'); paint(); } };
+  await paint(); dlT = setInterval(paint, 1500);
+}
 const sScore = s => { const q = qualOf(s), r = { '4K': 5, '2160p': 5, '1080p': 4, '720p': 3, '480p': 2, '360p': 1 }[q] || 0; return (s.url ? 10 : 0) + r - (s.notWebReady ? 2 : 0) - Math.min(2, (s.ms || 0) / 4000) - (s.url && hostBad(s.url) ? 6 : 0) - (heavyFmt(s) ? 2 : 0) + (s.torrent && s.infoHash ? (seedsOf(s) === 0 ? -5 : Math.min(3, Math.log10(1 + seedsOf(s))) - 1) : 0); };
 async function openPicker(o) {
   const p = $('#picker'), g = ++pickGen; p.classList.remove('hidden');
@@ -800,7 +827,7 @@ async function openPicker(o) {
     const allRows = groups.filter(gp => filt === 'All' || gp.name === filt).flatMap(gp => gp.rows).sort((a, b) => sScore(b) - sScore(a)); moreLeft = allRows.length - shown;   // lazy: only the first rows are drawn, more are added while scrolling
     html += [{ name:'', rows:allRows.slice(0, shown) }].map(gp => gp.rows.map(s => {
       const lines = String(s.title || 'Stream').split('\n').map(x => x.trim()).filter(Boolean), q = qualOf(s), sz = sizeOf(s);
-      return `<div class="srow ${s.url ? '' : 'off'}" data-i="${s.i}"><span class="sq ${q ? 'q' + q.replace(/\W/g, '') : ''}">${esc(q || '·')}</span><div class="sm"><b>${esc(lines[0] || 'Stream')}</b>${lines[1] ? `<small>${esc(lines.slice(1).join(' · '))}</small>` : ''}${groups.length > 1 && filt === 'All' ? `<small class="sfrom">${esc(s.from)}</small>` : ''}</div><div class="stg">${tagsOf(s).map(t => `<i>${esc(t)}</i>`).join('')}${sz ? `<i class="sz">${esc(sz)}</i>` : ''}${s.torrent && s.infoHash && seedsOf(s) >= 0 ? `<i class="sd">${seedsOf(s)} seeders</i>` : ''}${s.url ? '' : s.torrent ? '<i class="sz">Torrent, needs 0.7.0</i>' : `<i class="sz" title="fields: ${esc(s.keys || '')}">No playable link</i>`}${s.url && hostBad(s.url) ? '<i class="sz">blocked recently</i>' : ''}${heavyFmt(s) ? '<i class="sz">may need conversion</i>' : ''}</div></div>`; }).join('')).join('');
+      return `<div class="srow ${s.url ? '' : 'off'}" data-i="${s.i}"><span class="sq ${q ? 'q' + q.replace(/\W/g, '') : ''}">${esc(q || '·')}</span><div class="sm"><b>${esc(lines[0] || 'Stream')}</b>${lines[1] ? `<small>${esc(lines.slice(1).join(' · '))}</small>` : ''}${groups.length > 1 && filt === 'All' ? `<small class="sfrom">${esc(s.from)}</small>` : ''}</div><div class="stg">${s.url && !s.live ? `<button class="dlb" data-dl="${s.i}" title="Download this source to your PC">Download</button>` : ''}${tagsOf(s).map(t => `<i>${esc(t)}</i>`).join('')}${sz ? `<i class="sz">${esc(sz)}</i>` : ''}${s.torrent && s.infoHash && seedsOf(s) >= 0 ? `<i class="sd">${seedsOf(s)} seeders</i>` : ''}${s.url ? '' : s.torrent ? '<i class="sz">Torrent, needs 0.7.0</i>' : `<i class="sz" title="fields: ${esc(s.keys || '')}">No playable link</i>`}${s.url && hostBad(s.url) ? '<i class="sz">blocked recently</i>' : ''}${heavyFmt(s) ? '<i class="sz">may need conversion</i>' : ''}</div></div>`; }).join('')).join('');
     if (moreLeft > 0) html += `<div class="pnote" id="pmore">${allRows.length} sources · the rest load as you scroll</div>`;
     if (!job.done) html += `<div class="pnote"><div class="spin" style="width:18px;height:18px;display:inline-block;vertical-align:middle;margin-right:8px"></div>Still asking more addons… ${ss.length ? ss.length + ' found so far' : ''}</div>`;
     else if (!ss.length) html += '<div class="pnote">No sources found.' + (job.errs.length ? '<br><small>' + [...new Set(job.errs.map(e => e.from + ': ' + e.msg))].slice(0, 6).map(esc).join('<br>') + '</small>' : ' Add a stream addon (Providers) or an M3U list.') + '</div>';
@@ -811,6 +838,7 @@ async function openPicker(o) {
     const run = s => { if (!s.url) return toast(s.torrent ? 'Torrent streams need Prime OSS 0.7.0' : 'This stream has no playable link'); const k = P.indexOf(s);
       play(s.url, o.title, o.ctx, { torrent:!!(s.torrent && s.infoHash), headers:s.headers, notWebReady:s.notWebReady, from:s.from, label:alt(s).label, q:alt(s).q, alts:[...P.slice(k + 1), ...P.slice(0, k)].map(alt) }); };
     p.querySelectorAll('.srow[data-i]').forEach(r => r.onclick = () => run(ss[+r.dataset.i]));
+    p.querySelectorAll('[data-dl]').forEach(b => b.onclick = e => { e.stopPropagation(); startDownload(ss[+b.dataset.dl], o.title); });
     const bb = p.querySelector('[data-best]'); if (bb) bb.onclick = () => run(P[0]);
     const pb = p.querySelector('.pbody'); if (pb) pb.onscroll = () => { if (moreLeft > 0 && pb.scrollTop + pb.clientHeight > pb.scrollHeight - 400) { shown += 80; paint.force = true; paint(); } };
     const rr = p.querySelector('[data-resume]'); if (rr) rr.onclick = () => play(re.url, re.title, re.ctx, { alts:P.map(alt) });
@@ -904,7 +932,7 @@ $('#search').oninput = () => {
     try { const j = await tm('/search/multi', { query:q }); tmdbHits = (j.results||[]).filter(x => x.media_type==='movie'||x.media_type==='tv').map(x => mapT(x, x.media_type==='tv'?'series':'movie')); catalogs = catalogs.filter(c => !c.search); catalogs.push({ provider:providers.find(p=>p.kind==='tmdb'), title:'TMDB search', sub:'', type:'search', search:true, items:tmdbHits }); render(); } catch {} }, 350);
   else if (!q) catalogs = catalogs.filter(c => !c.search); if (q && route !== 'search') { route = 'search'; } render(); };
 
-const H = location.hash.slice(1); if (["movie","series","tv","pl","providers","updates","about","contact","settings","lib","search"].includes(H)) route = H;
+const H = location.hash.slice(1); if (["movie","series","tv","pl","providers","updates","about","contact","settings","lib","search","downloads"].includes(H)) route = H;
 nav();
 Promise.all([pullProg(), pullConfig()]).then(() => {}).then(loadAll).then(async () => { if (H==="sample") { providers.push({ id:"msamp", kind:"m3u", name:"Sample list", text:await (await fetch("/sample.m3u")).text(), pasted:true, url:"", on:true }); await save(); await loadAll(); route="tv"; nav(); render(); } if (H==="open") openItem(catalogs[0].items[1]); if (H==="tmdb") openItem(catalogs.find(c=>c.provider.kind==="tmdb"&&c.type==="series").items[0]); });
 $('#sback').onclick = () => go('settings');

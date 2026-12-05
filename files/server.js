@@ -172,7 +172,7 @@ async function handler(req, res) {
         } catch (e) { return send(res, 502, { error: String(e.message || e) }); } finally { clearTimeout(tm); }
       }
       if (u.pathname === '/api/caps') return send(res, 200, { ffmpeg: !!FF, torrent: !!TENGINE });
-      if (u.pathname === '/api/torrent/info' || u.pathname === '/api/torrent/stream') return torrentProxy(req, res, u);
+      if (u.pathname === '/api/torrent/info' || u.pathname === '/api/torrent/stream' || u.pathname === '/api/torrent/status') return torrentProxy(req, res, u);
       if (u.pathname === '/api/sniff') return send(res, 200, await sniff(u.searchParams.get('url'), decH(u.searchParams.get('h'))));
       if (u.pathname === '/api/probe') return send(res, 200, await ffprobe(u.searchParams.get('url'), decH(u.searchParams.get('h')), u.searchParams.get('ua')));
       if (u.pathname === '/api/stream') return streamProxy(req, res, u);
@@ -240,7 +240,7 @@ process.on('exit', () => { try { tProc && tProc.kill(); } catch {} });
 async function torrentProxy(req, res, u) {
   if (!TENGINE) return send(res, 501, { error: 'torrent engine not available in this build' });
   let port; try { port = await torrentEngine(); } catch (e) { return send(res, 502, { error: String(e.message || e) }); }
-  const kind = u.pathname.endsWith('/info') ? 'info' : 'stream', headers = {}; if (req.headers.range) headers.range = req.headers.range;
+  const kind = u.pathname.endsWith('/info') ? 'info' : u.pathname.endsWith('/status') ? 'status' : 'stream', headers = {}; if (req.headers.range) headers.range = req.headers.range;
   const pr = http.request({ host: '127.0.0.1', port, path: '/' + kind + u.search, method: req.method, headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
   pr.on('error', () => { if (!res.headersSent) send(res, 502, { error: 'torrent engine not reachable' }); else try { res.end(); } catch {} });
   res.on('close', () => pr.destroy()); pr.end();
@@ -275,7 +275,7 @@ function ffprobe(url, hdr, uaq) {
   return new Promise(ok => {
     if (!FF) return ok({ noffmpeg: true }); if (!okUrl(url)) return ok({ error: 'not an http(s) link' });
     const p = spawn(FF, ['-hide_banner', ...ffHeaders(hdr, uaOf(uaq)), '-i', url], { windowsHide: true }); let err = '';
-    p.stderr.on('data', d => { err += d; if (err.length > 30000) p.kill(); }); p.on('error', () => ok({ noffmpeg: true }));
+    p.stderr.on('data', d => { err += d; if (err.length > 30000) p.kill(); }); p.on('error', () => ok({ noffmpeg: true })); lowPrio(p);
     const t = setTimeout(() => p.kill(), 15000);
     p.on('close', () => { clearTimeout(t);
       const dm = err.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/), vm = err.match(/Stream #\S+.*?Video:\s*([a-z0-9_]+)([^\n]*)/i), am = err.match(/Stream #\S+.*?Audio:\s*([a-z0-9_]+)/i);
@@ -283,6 +283,10 @@ function ffprobe(url, hdr, uaq) {
       ok({ duration: dm ? (+dm[1]) * 3600 + (+dm[2]) * 60 + parseFloat(dm[3]) : 0, v: vm ? vm[1].toLowerCase() : '', v10: vm ? /10le|10be|p10|High 10|Main 10/i.test(vm[0]) : false, a: am ? am[1].toLowerCase() : '', error: em ? em[1] || em[0] : '' }); });
   });
 }
+const OS = require('os'), CORES = (OS.cpus() || []).length || 4, FFTHREADS = Math.max(2, Math.min(4, Math.floor(CORES / 2)));
+const lowPrio = p => { try { OS.setPriority(p.pid, OS.constants.priority.PRIORITY_BELOW_NORMAL); } catch {} };   // ffmpeg runs behind the rest of Windows so the PC stays usable
+let activeTc = null, nvBad = false;   // nvBad: the NVENC encoder failed once on this PC, use the CPU encoder from then on
+   // only one conversion at a time: a new one (seek, next source) stops the old one first
 function transcode(req, res, u) {
   const target = u.searchParams.get('url'); if (!okUrl(target)) return send(res, 400, { error: 'bad url' });
   if (!FF) return send(res, 501, { error: 'ffmpeg not available' });
@@ -291,20 +295,22 @@ function transcode(req, res, u) {
     const a = ['-hide_banner', '-loglevel', 'error', ...ffHeaders(hdr, uaOf(u.searchParams.get('ua'))), '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '4'];
     if (hw) a.push('-hwaccel', 'auto'); // hardware decode when the machine has it; retried without on failure below
     if (ss > 0) a.push('-ss', String(ss));
-    a.push('-i', target, '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn');
-    if (copy) a.push('-c:v', 'copy', '-avoid_negative_ts', 'make_zero'); else a.push('-c:v', 'libx264', '-preset', u.searchParams.get('live') ? 'ultrafast' : 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-vf', "scale='min(1920,iw)':-2");
-    a.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', 'pipe:1');
+    a.push('-threads', String(FFTHREADS), '-i', target, '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn');
+    if (copy) a.push('-c:v', 'copy', '-avoid_negative_ts', 'make_zero'); else if (hw && !nvBad) a.push('-c:v', 'h264_nvenc', '-preset', 'p1', '-tune', 'll', '-rc', 'vbr', '-cq', '27', '-b:v', '0', '-maxrate', '6M', '-bufsize', '12M', '-g', '48', '-pix_fmt', 'yuv420p', '-vf', "scale='min(1280,iw)':-2");   // NVIDIA encoder: almost no CPU
+  else a.push('-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-maxrate', '5M', '-bufsize', '10M', '-threads', String(FFTHREADS), '-pix_fmt', 'yuv420p', '-vf', "scale='min(1280,iw)':-2");   // light on CPU: ultrafast, 720p-class size; 4K/HEVC sources were pegging the whole PC
+    a.push('-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', 'pipe:1');
     return a;
   };
   let p = null, sent = false, retried = false, err = '';
   res.writeHead(200, { 'content-type': 'video/mp4', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
   const kill = () => { try { p && p.kill('SIGKILL'); } catch {} }; res.on('close', kill); req.on('close', kill);
+  if (activeTc) try { activeTc(); } catch {} activeTc = kill;
   const run = hw => {
-    err = ''; p = spawn(FF, buildArgs(hw && !copy), { windowsHide: true });
+    err = ''; p = spawn(FF, buildArgs(hw && !copy), { windowsHide: true }); lowPrio(p);
     p.stderr.on('data', d => { err += d; if (err.length > 4000) err = err.slice(-4000); });
     p.stdout.once('data', () => { sent = true; });
     p.stdout.pipe(res, { end: false });
-    const again = () => hw && !copy && !sent && !retried; // hardware decode failed before producing anything: retry silently on CPU
+    const again = () => hw && !copy && !sent && !retried && (nvBad = true); // GPU path failed before producing anything: retry silently on CPU
     p.on('close', () => { if (again()) { retried = true; return run(false); } if (!sent) console.error('ffmpeg:', err.trim().split('\n').slice(-2).join(' | ')); try { res.end(); } catch {} });
     p.on('error', () => { if (again()) { retried = true; return run(false); } try { res.end(); } catch {} });
   };

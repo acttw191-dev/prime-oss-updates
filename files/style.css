@@ -455,3 +455,9 @@ body[data-route=pl] #view{padding-top:44px}
 /* v0.7.3 loading screen: live torrent progress + Cancel */
 #ptprog{font-size:13px;color:rgba(255,255,255,.8);margin:0 0 10px;min-height:16px}
 #pcancel{pointer-events:auto;cursor:pointer;margin:2px 0 12px;padding:9px 26px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:14px;font-weight:600}#pcancel:hover{background:#fff;color:#000}
+#ptprog small{display:block;opacity:.6;margin-top:4px;max-width:520px;line-height:1.4}
+
+/* v0.7.4 downloads */
+.dlb{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:11px;font-weight:600;cursor:pointer}.dlb:hover{background:#fff;color:#000}
+.dlbar,.dli{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:10px}.dlpath{font-size:13px;color:#bbb;word-break:break-all;margin-top:2px}.dlbtns{display:flex;gap:8px;flex:none}
+.dlt{flex:1;min-width:0}.dlt small{display:block;color:#aaa;margin:2px 0 6px}.dlprog{height:6px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.dlprog i{display:block;height:100%;background:linear-gradient(90deg,var(--p1),var(--p2))}.dlnote{color:#888;font-size:12px;margin-top:14px;max-width:640px}

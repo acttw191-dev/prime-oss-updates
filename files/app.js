@@ -634,8 +634,19 @@ const sniffWhy = sn => sn.error ? (/timeout/.test(sn.error) ? 'the host did not 
   : sn.kind === 'html' ? 'the link opens a web page, not a video' : sn.kind === 'json' ? 'the link returns data, not a video' : sn.status >= 400 ? 'HTTP ' + sn.status : '';
 const guessKind = (u, live) => /\.m3u8(\?|$)/i.test(u) ? 'hls' : /\.ts(\?|$)/i.test(u) ? 'ts' : /\.(mp4|m4v|webm)(\?|$)/i.test(u) ? 'mp4' : /\.mkv(\?|$)/i.test(u) ? 'mkv' : /\.(avi|flv)(\?|$)/i.test(u) ? 'avi' : live ? 'ts' : 'unknown';
 const softErr = sn => sn.error && !/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|not an http/.test(sn.error); // a timeout or reset is "unknown", not a verdict
-const ploadHide = () => { const p = $('#pload'); if (p) p.classList.add('hidden'); $('#player').classList.remove('loading'); };
+const ploadHide = () => { clearInterval(tpT); const p = $('#pload'); if (p) p.classList.add('hidden'); $('#player').classList.remove('loading'); };
 const perrShow = t => { const e = $('#perr'); e.textContent = t; e.style.display = 'block'; $('#pbuf').classList.add('hidden'); ploadHide(); };
+let tpT = 0;
+const mb = n => (n / 1048576).toFixed(n > 10485760 ? 0 : 1);
+function tpoll(s) {   // real torrent progress on the loading screen: peers, speed, how much of the file is in
+  clearInterval(tpT); const e = $('#ptprog'); if (!e) return; e.textContent = ''; if (!s.torrent || !/\/api\/torrent\/stream/.test(s.url || '')) return;
+  const u = s.url.replace('/stream?', '/status?'), t0 = Date.now(); let miss = 0;
+  const tick = async () => { if (curSrc !== s || s.started || $('#pload').classList.contains('hidden')) { if (s.started) clearInterval(tpT); return; }
+    try { const r = await fetch(u); if (!r.ok) throw 0; const j = await r.json();
+      e.textContent = j.state === 'starting' ? `Finding peers… ${Math.round((Date.now() - t0) / 1000)}s` : `${j.peers} peers · ${mb(j.speed)} MB/s · ${Math.round((j.progress || 0) * 100)}% of the file downloaded${j.size ? ' (' + mb(j.size) + ' MB)' : ''}`; }
+    catch { if (++miss > 2) e.textContent = `Waiting for the torrent… ${Math.round((Date.now() - t0) / 1000)}s`; } };
+  tick(); tpT = setInterval(tick, 1000);
+}
 const bufShow = on => { $('#pbuf').classList.toggle('hidden', !on); $('#player').classList.toggle('buffering', !!on); };
 function engineOff() { clearTimeout(wd); clearTimeout(awd); try { hls?.destroy(); } catch {} hls = null; try { mpg?.destroy(); } catch {} mpg = null; const v = V(); v.onerror = null; v.onloadedmetadata = null; v.onloadeddata = null; v.onplaying = null; }
 function tcUrl(s, ss, vc) { return '/api/transcode?url=' + encodeURIComponent(s.url) + (hEnc(s.headers) ? '&h=' + hEnc(s.headers) : '') + (s.ua && s.ua !== 'chrome' ? '&ua=' + encodeURIComponent(s.ua) : '') + '&ss=' + Math.floor(ss) + (vc ? '&vc=copy' : '') + (s.live ? '&live=1' : ''); }
@@ -656,7 +667,7 @@ async function startSource(i, at) {
   const v = V(); v.removeAttribute('src'); v.load(); bufShow(true); $('#perr').style.display = 'none';
   const n = chain.length > 1 ? ` (source ${i + 1} of ${chain.length})` : '';
   $('#pstat').textContent = (s.live ? 'Connecting' : 'Checking the stream') + n + '…'; $('#pstat').classList.remove('hidden');
-  const snP = s.torrent ? torrentPrep(s) : sniffSrc(s);
+  const snP = s.torrent ? torrentPrep(s) : sniffSrc(s); tpoll(s);
   chain.slice(i + 1, i + 3).forEach(x => { if (x.url && !x.live && !x.torrent && !hostBad(x.url)) sniffSrc(x); }); // pre-check the next sources so failover does not wait on their check
   if (s.live) { // live TV: start playing on a best guess right away, let the check run in parallel and correct course if needed
     s.kind = guessKind(s.url, true); s.ua = 'chrome'; att = planFor(s); attI = 0; runAttempt();
@@ -681,7 +692,8 @@ async function startSource(i, at) {
   att = planFor(s); attI = 0; runAttempt();
 }
 function nextSource() {
-  const last = reasons[reasons.length - 1] || 'unknown problem', failed = { ...curSrc, why: last }; (nextSource.log = nextSource.log || []).push(`Source ${chainI + 1}${curSrc.from ? ' (' + curSrc.from + ')' : ''}: ${reasons.join('; ')}`);
+  const last = reasons[reasons.length - 1] || 'unknown problem', failed = { ...curSrc, why: last }; (nextSource.log = nextSource.log || []).push(`Source ${chainI + 1}${curSrc.from ? ' (' + curSrc.from + ')' : ''}: ${reasons.join('; ')}`); nextSource.n = (nextSource.n || 0) + 1;
+  if (nextSource.n >= 6 && chainI + 1 < chain.length) { clearInterval(tpT); $('#pstat').classList.add('hidden'); return perrShow(`The first ${nextSource.n} sources did not work, so I stopped here to keep your PC free.\n` + nextSource.log.slice(-3).join('\n') + '\nClose the player and pick another source from the list (more seeders is better).'); }
   if (chainI + 1 < chain.length) { const tag = /refused access/.test(last) ? 'is blocked' : /not supported by the built-in player|could not be decoded/.test(last) ? 'is not compatible' : 'did not work'; toast(`Source ${chainI + 1} ${tag}, trying the next one…`); return startSource(chainI + 1, startAt); }
   $('#pstat').classList.add('hidden');
   perrShow('Could not play this title.\n' + nextSource.log.slice(-5).join('\n') + (caps.ffmpeg ? '' : '\n(Compatibility mode is not available in this build.)') + '\nTry another source from the list, or check the link.');
@@ -694,7 +706,7 @@ function nextAttempt() {
 async function runAttempt() {
   const a = att[attI], v = V(), s = curSrc, my = ++tryGen, at = tcOn ? T() : (startAt || 0);
   engineOff(); const fail = why => { if (my !== tryGen) return; reasons.push(a.label + ': ' + why); const tcI = att.findIndex((x, j) => j > attI && x.m === 'tc'); if (/not supported by the built-in player|could not be decoded/.test(why) && tcI > 0) { attI = tcI; return runAttempt(); } nextAttempt(); };
-  const label = (chain.length > 1 ? `Source ${chainI + 1}/${chain.length} · ` : '') + a.label; $('#pstat').textContent = 'Loading · ' + label; $('#pstat').classList.remove('hidden'); bufShow(true);
+  const label = (chain.length > 1 ? `Source ${chainI + 1}/${chain.length} · ` : '') + a.label; $('#pstat').textContent = 'Loading · ' + label + (a.m === 'tc' ? ' (converting the video, this can take a minute)' : ''); $('#pstat').classList.remove('hidden'); bufShow(true);
   tcOn = false; tcOff = 0; tcDur = 0; v.removeAttribute('src');
   if (a.m === 'tc') {
     if (!caps.ffmpeg) return fail('not available in this build');
@@ -738,7 +750,7 @@ function setT(t) {
 }
 function play(url, title, ctx, opts) {
   opts = opts || {}; const v = V(); closePicker();
-  chain = [{ torrent: !!opts.torrent, url, headers: opts.headers, notWebReady: opts.notWebReady, from: opts.from, label: opts.label, q: opts.q, live: !!(ctx && ctx.type === 'tv') }, ...(opts.alts || [])]; nextSource.log = [];
+  chain = [{ torrent: !!opts.torrent, url, headers: opts.headers, notWebReady: opts.notWebReady, from: opts.from, label: opts.label, q: opts.q, live: !!(ctx && ctx.type === 'tv') }, ...(opts.alts || [])]; nextSource.log = []; nextSource.n = 0; $('#pcancel').onclick = () => closePlayer();
   curCtx = ctx || null; curUrl = url; lastSave = 0;
   const saved = prog[pkey()]; const at = saved && !saved.done && saved.time > 10 ? saved.time : 0;
   $('#player').classList.remove('hidden'); $('#player').classList.add('loading'); $('#ptitle').textContent = title; $('#perr').style.display = 'none';
@@ -755,7 +767,7 @@ function play(url, title, ctx, opts) {
   v.querySelectorAll('track').forEach(t => t.remove()); blobUrls.forEach(URL.revokeObjectURL); blobUrls = []; pendingSubs = []; closeMenus(); seriesNav();
   drawCC(); syncUI(); showUI(); startSource(0, at); setTimeout(() => loadAddonSubs(false), 600);
 }
-function closePlayer() { const v = V(); saveProg(true); runGen++; tryGen++; engineOff(); v.pause(); v.removeAttribute('src'); v.load(); v.querySelectorAll('track').forEach(t => t.remove()); tcOn = false; if (document.fullscreenElement) document.exitFullscreen(); ploadHide(); $('#pstat').classList.add('hidden'); $('#player').classList.remove('live', 'buffering'); $('#player').classList.add('hidden'); }
+function closePlayer() { clearInterval(tpT); const v = V(); saveProg(true); runGen++; tryGen++; engineOff(); v.pause(); v.removeAttribute('src'); v.load(); v.querySelectorAll('track').forEach(t => t.remove()); tcOn = false; if (document.fullscreenElement) document.exitFullscreen(); ploadHide(); $('#pstat').classList.add('hidden'); $('#player').classList.remove('live', 'buffering'); $('#player').classList.add('hidden'); }
 
 /* ---------- source picker ---------- */
 let pickGen = 0;

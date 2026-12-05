@@ -1,6 +1,6 @@
 {
-  "version": "0.7.3",
-  "notes": "Lighter playback: GPU (NVENC) conversion, low-priority ffmpeg, one conversion at a time, live torrent progress and a Cancel button on the loading screen, stops after 6 failed sources.",
+  "version": "0.7.4",
+  "notes": "Streaming now uses RAM only (no disk writes), Download button with a folder you choose, startup cleans old torrent temp files, small fixes.",
   "minShell": "0.0.0",
   "files": [
     {
@@ -10,12 +10,12 @@
     },
     {
       "path": "app.js",
-      "sha256": "3b9d5447d03b7fb1b7249855c1d59f42a1ad2f5547532efca126417c75475bcc",
+      "sha256": "a15cdd66aaf236afcab34728c4076d278e333877f6a9aa3d82b8d9c12cee9ec2",
       "url": "files/app.js"
     },
     {
       "path": "index.html",
-      "sha256": "82cc3f4132b86ebc512f95464edb6321a23707813ca39bcad96111c6f592ba8f",
+      "sha256": "0542f1eab01cd123982fc47554f4e22efba4bd7faa91ddd58bb31193c22fb999",
       "url": "files/index.html"
     },
     {
@@ -55,7 +55,7 @@
     },
     {
       "path": "style.css",
-      "sha256": "2ef87ceecbfb2e522630c83f9939e05015ab21b889434e84cd59f87630befe8d",
+      "sha256": "f77a137dc5624f6f0c5b9266e7b435ef9c3e6f6cc8dddd38b489e469c481c22b",
       "url": "files/style.css"
     },
     {
@@ -70,9 +70,9 @@
     },
     {
       "path": "server.js",
-      "sha256": "426afb3fda120d33379b5db22431832d3ab3ffa8a236f458b5cf8f33c639eaa4",
+      "sha256": "90237b83c3e6c649c77d7034e5fddad9e5c6b55020dc5f19fd46ac657ce7b50f",
       "url": "files/server.js"
     }
   ],
-  "sig": "jEPLXSOCdsCtV2k3PW4ownoiZw0PHHifDzO30p/NsHACsvH8C7tUdpHRdtnnwGFESPGRDWZf6WYUYQ6tO2SSDQ=="
+  "sig": "XAlW1fyM5Bh9Nj51c7+aysnvu9kjSHd7M3P6YrugJ/r3whejjnk/sOJsXrLHyciyD7G8Y0FvqaFwDBkGzVnHAQ=="
 }

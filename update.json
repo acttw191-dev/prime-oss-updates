@@ -1,6 +1,6 @@
 {
-  "version": "0.7.8",
-  "notes": "New Settings design and Appearance tab (colors, icon shape, glass, poster size)",
+  "version": "0.7.9",
+  "notes": "Faster start for direct sources (no needless conversion)",
   "minShell": "0.5.8",
   "files": [
     {
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "837b60cd4e560fe6301a191910ca61cd62ace5a1ba8851f820267fc509fc3aaf",
+      "sha256": "7d48f78c3e28d55ca1b1aa7b8f194e3fe5dcf0ed9cf4928445b0e94ee9b58856",
       "url": "files/app.js"
     },
     {
@@ -79,5 +79,5 @@
       "url": "files/server.js"
     }
   ],
-  "sig": "M44zIZj8mGg3ofUvJtnJbc/jILD/Goj1hUTqnJ/ljNUEtDbW9GSqJcDj24Iew7MhVg9V9rg9BX9liqwyZZVNCQ=="
+  "sig": "0RGVtI/1/lWxzJAJcGZ6pr9AgV64jmj6ssmakJLn7PHr0OBY7SFSyKNN5U70tVx8108pnLtxRDVBIxLXLGgiCg=="
 }

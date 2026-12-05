@@ -33,7 +33,7 @@ function authorized(req, u) {
 const lanIPs = () => Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
 const send = (res, code, obj) => { res.writeHead(code, { 'content-type':'application/json' }); res.end(JSON.stringify(obj)); };
 const readBody = req => new Promise(ok => { let b = ''; req.on('data', c => { b += c; if (b.length > 20e6) req.destroy(); }); req.on('end', () => ok(b)); });
-const publicCfg = (req) => { const c = { ...cfg, tmdbKeySet: !!cfg.tmdbKey }; if (!isLocal(req)) delete c.tmdbKey; return c; };
+const publicCfg = (req) => { const c = { ...cfg, tmdbKeySet: !!cfg.tmdbKey }; delete c.act; delete c.device; delete c.actFail; if (!isLocal(req)) delete c.tmdbKey; return c; };
 
 function normalize() {
   const has = cfg.providers.find(p => p.kind === 'tmdb');
@@ -44,7 +44,14 @@ function normalize() {
 /* ---------- OTA updater (signed): check -> download in the background (staged) -> apply on restart ---------- */
 const STAGE = path.join(DATA, 'staged');
 const DEFAULT_FEED = (() => { try { return process.env.PRIMEOSS_FEED || fs.readFileSync(path.join(__dirname, 'feed-url.txt'), 'utf8').trim(); } catch { return ''; } })();
+const LEGACY_FEED = 'https://acttw191-dev.github.io/prime-oss-updates/update.json';   // old public feed: only a fallback while the private one is not reachable, removed later
 const feedUrl = () => cfg.updateUrl || DEFAULT_FEED;
+const feedToken = () => { if (cfg.act && cfg.act.code && !cfg.act.revoked) return cfg.act.code; if (process.env.PRIMEOSS_FEED_TOKEN) return process.env.PRIMEOSS_FEED_TOKEN.trim(); for (const d of [DATA, process.resourcesPath, path.dirname(process.execPath || ''), __dirname]) { if (!d) continue; try { const t = fs.readFileSync(path.join(d, 'feed-token.txt'), 'utf8').trim(); if (t) return t; } catch {} } return ''; };   // read-only access key for the private feed, never part of the updates themselves
+const sameOrigin = (a, b) => { try { return new URL(a).origin === new URL(b).origin; } catch { return false; } };
+async function feedFetch(url, feed, ms) {   // the key is only sent to the feed's own host, never anywhere else
+  const tok = feedToken(), h = {}; if (tok && sameOrigin(url, feed)) h.authorization = 'Bearer ' + encodeURIComponent(tok);
+  return fetch(url, { headers: h, redirect: 'follow', signal: AbortSignal.timeout(ms) });
+}
 function stagedInfo() { try { const m = JSON.parse(fs.readFileSync(path.join(STAGE, 'manifest.json'), 'utf8')); return m.complete ? m : null; } catch { return null; } }
 function commitStaged() {   // move a fully downloaded + verified update into place
   const m = stagedInfo(); if (!m) return null;
@@ -54,8 +61,9 @@ function commitStaged() {   // move a fully downloaded + verified update into pl
 }
 try { const m = stagedInfo(); if (m && cmp(m.version, contentVersion()) > 0) commitStaged(); else if (m) fs.rmSync(STAGE, { recursive: true, force: true }); } catch {}   // staged update from last run: apply it now (this is the "on restart" part)
 async function checkUpdate() {
-  const feed = feedUrl(); if (!feed) throw new Error('No update feed set');
-  const r = await fetch(feed, { redirect: 'follow', signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('Feed HTTP ' + r.status);
+  let feed = feedUrl(); if (!feed) throw new Error('No update feed set');
+  let r; try { r = await feedFetch(feed, feed, 15000); if (!r.ok) throw new Error('Feed HTTP ' + r.status); } catch (e) {
+    if (feed === LEGACY_FEED) throw e; const err = e; feed = LEGACY_FEED; try { r = await feedFetch(feed, feed, 15000); if (!r.ok) throw err; } catch { throw err; } }   // private feed down or key missing: stay on the old feed so nobody is stranded
   const j = await r.json();
   const body = { version: j.version, notes: j.notes, minShell: j.minShell, files: (j.files || []).map(f => ({ path: f.path, sha256: f.sha256, url: f.url })) };
   const ok = crypto.verify(null, Buffer.from(JSON.stringify(body)), crypto.createPublicKey(PUBKEY), Buffer.from(String(j.sig || ''), 'base64'));
@@ -75,7 +83,7 @@ async function downloadUpdate() {   // fetch + verify every file into the stagin
     const names = [];
     for (const f of u.files) {
       if (!/^[\w][\w./-]*$/.test(f.path) || f.path.includes('..') || !/\.(js|css|html|svg|png|m3u|json)$/.test(f.path)) throw new Error('Bad path in update: ' + f.path);
-      const r = await fetch(new URL(f.url, u.feed), { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error('Download failed: ' + f.path + ' (HTTP ' + r.status + ')');
+      const fu = new URL(f.url, u.feed).href, r = await feedFetch(fu, u.feed, 60000); if (!r.ok) throw new Error('Download failed: ' + f.path + ' (HTTP ' + r.status + ')');
       const buf = Buffer.from(await r.arrayBuffer());
       const hx = b => crypto.createHash('sha256').update(b).digest('hex'); let out = buf;
       if (hx(out) !== f.sha256) { const t = buf.length && buf[buf.length - 1] === 10 ? buf.subarray(0, buf.length - (buf[buf.length - 2] === 13 ? 2 : 1)) : null;   // some hosts / web editors add one trailing newline
@@ -101,11 +109,37 @@ function serveStatic(u, res) {
   res.writeHead(404); res.end('not found');
 }
 
+/* ---------- activation gate: the app opens only with a valid personal code (checked by the activation server, cached 7 days offline) ---------- */
+const ACT_BASE = (process.env.PRIMEOSS_ACT || 'https://prime-oss-gate.acttw191.workers.dev').replace(/\/+$/, '');   // empty = gate off (set when the activation server is live and the owner has a code)
+const GATE_OFFLINE_MS = 7 * 864e5;
+const gateState = () => { if (!ACT_BASE) return { state: 'open', required: false }; const a = cfg.act; if (!a || !a.code) return { state: 'locked', required: true };
+  if (a.revoked) return { state: 'revoked', required: true, name: a.name || '' }; if (Date.now() - (a.lastOk || 0) > GATE_OFFLINE_MS) return { state: 'expired', required: true, name: a.name || '' }; return { state: 'open', required: true, name: a.name || '', days: Math.max(0, Math.ceil((GATE_OFFLINE_MS - (Date.now() - a.lastOk)) / 864e5)) }; };
+const gateReq = (p, code, body) => fetch(ACT_BASE + p, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + encodeURIComponent(code), 'content-type': 'application/json', 'x-device': cfg.device || '' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(12000) });
+async function gateCheck() {
+  if (!ACT_BASE || !cfg.act || !cfg.act.code) return;
+  try { const r = await gateReq('/check', cfg.act.code); const j = await r.json().catch(() => ({}));
+    if (r.ok) { cfg.act.lastOk = Date.now(); cfg.act.revoked = false; if (j.name) cfg.act.name = j.name; saveCfg(); }
+    else if (r.status === 403 || r.status === 404) { cfg.act.revoked = true; saveCfg(); } } catch {}   // no network: keep the cached answer until it runs out
+}
+const FAIL_WAITS = [60e3, 600e3, 3600e3];   // after 3 free wrong tries: wait 1 min, then 10 min, then 1 hour for every further wrong try
+async function gateActivate(code) {
+  const lk = cfg.actFail; if (lk && lk.until > Date.now()) { const m = Math.ceil((lk.until - Date.now()) / 60e3); return { ok: false, wait: true, error: 'Too many wrong tries. Try again in ' + (m > 1 ? m + ' minutes.' : '1 minute.') }; }
+  code = String(code || '').trim().toLowerCase().replace(/\s+/g, ''); if (code.length < 3) return { ok: false, error: 'Enter your activation code.' };
+  if (!cfg.device) { cfg.device = crypto.randomBytes(8).toString('hex'); }
+  let r, j; try { r = await gateReq('/activate', code, { device: cfg.device }); j = await r.json().catch(() => ({})); } catch { return { ok: false, error: 'Cannot reach the activation server. Check your internet and try again.' }; }
+  if (r.status === 429) return { ok: false, error: j.error || 'Too many wrong tries. Wait a while.' };
+  if (r.status === 404) { const f = cfg.actFail = cfg.actFail || { n: 0, until: 0 }; f.n++; if (f.n > 3) f.until = Date.now() + FAIL_WAITS[Math.min(FAIL_WAITS.length - 1, f.n - 4)]; saveCfg(); return { ok: false, error: 'That code is not valid.' }; } if (!r.ok) return { ok: false, error: j.error || 'This code cannot be used.' };
+  cfg.actFail = null; cfg.act = { code, name: j.name || '', lastOk: Date.now(), revoked: false }; cfg.updateUrl = ACT_BASE + '/feed/update.json'; saveCfg(); return { ok: true, name: cfg.act.name };
+}
+if (ACT_BASE) { setTimeout(gateCheck, 3000); setInterval(gateCheck, 2 * 3600e3); }
 async function handler(req, res) {
   const u = new URL(req.url, 'http://localhost');
   if (u.pathname.startsWith('/api/')) {
     if (!authorized(req, u)) return send(res, 403, { error: 'locked', pinRequired: !isLocal(req) && cfg.remote });
     if (u.searchParams.get('pin') && !isLocal(req)) res.setHeader('set-cookie', 'pin=' + cfg.pin + '; Path=/; HttpOnly');
+    if (u.pathname === '/api/gate/state') { if (gateState().state === 'expired') await gateCheck(); return send(res, 200, gateState()); }
+    if (u.pathname === '/api/gate/activate' && req.method === 'POST') { let b = {}; try { b = JSON.parse(await readBody(req)); } catch {} const o = await gateActivate(b.code); return send(res, o.ok ? 200 : 400, o); }
+    if (ACT_BASE && gateState().state !== 'open' && u.pathname !== '/api/status') return send(res, 403, { error: 'activation required', gate: true });
     try {
       if (u.pathname === '/api/config' && req.method === 'GET') return send(res, 200, publicCfg(req));
       if (u.pathname === '/api/config' && req.method === 'PUT') {

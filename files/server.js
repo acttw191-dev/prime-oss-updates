@@ -118,6 +118,7 @@ async function handler(req, res) {
       if (u.pathname === '/api/progress' && req.method === 'GET') return send(res, 200, prog);
       if (u.pathname === '/api/progress' && req.method === 'PUT') { const b = JSON.parse(await readBody(req)); if (!b.key) return send(res, 400, { error: 'key' }); prog[b.key] = { ...b.entry, updated: Date.now() }; saveProg(); return send(res, 200, { ok: true }); }
       if (u.pathname === '/api/progress' && req.method === 'DELETE') { delete prog[u.searchParams.get('key')]; saveProg(); return send(res, 200, { ok: true }); }
+      if (u.pathname.startsWith('/api/dl/')) return dlApi(req, res, u);
       if (u.pathname === '/api/rev') return send(res, 200, { rev: cfg.rev });
       if (u.pathname === '/api/status') return send(res, 200, { shell: SHELL_VERSION, content: contentVersion(), feed: !!feedUrl(), staged: (stagedInfo() || {}).version || null, lan: lanIPs().map(ip => `http://${ip}:${PORT}/admin`), remote: cfg.remote, pin: isLocal(req) ? cfg.pin : undefined, port: PORT });
       if (u.pathname === '/api/update/check') return send(res, 200, await checkUpdate());
@@ -172,7 +173,7 @@ async function handler(req, res) {
         } catch (e) { return send(res, 502, { error: String(e.message || e) }); } finally { clearTimeout(tm); }
       }
       if (u.pathname === '/api/caps') return send(res, 200, { ffmpeg: !!FF, torrent: !!TENGINE });
-      if (u.pathname === '/api/torrent/info' || u.pathname === '/api/torrent/stream' || u.pathname === '/api/torrent/status') return torrentProxy(req, res, u);
+      if (u.pathname === '/api/torrent/info' || u.pathname === '/api/torrent/stream' || u.pathname === '/api/torrent/status' || u.pathname === '/api/torrent/stop') return torrentProxy(req, res, u);
       if (u.pathname === '/api/sniff') return send(res, 200, await sniff(u.searchParams.get('url'), decH(u.searchParams.get('h'))));
       if (u.pathname === '/api/probe') return send(res, 200, await ffprobe(u.searchParams.get('url'), decH(u.searchParams.get('h')), u.searchParams.get('ua')));
       if (u.pathname === '/api/stream') return streamProxy(req, res, u);
@@ -226,6 +227,7 @@ async function sniff(url, hdr) {
 /* ---------- torrent streaming: a separate engine process (WebTorrent) started on first use; this server only relays its answers ---------- */
 const TENGINE = [process.resourcesPath && path.join(process.resourcesPath, 'torrent', 'engine.mjs'), path.join(__dirname, 'torrent', 'engine.mjs')].filter(Boolean).find(p => { try { return fs.existsSync(p); } catch { return false; } }) || null;
 let tProc = null, tPort = null;
+try { fs.rmSync(path.join(DATA, 'torrent-tmp'), { recursive: true, force: true }); } catch {}   // leftovers from a run that was killed (Windows cannot run cleanup code when the app is ended)
 function torrentEngine() {
   if (tPort) return tPort;
   return tPort = new Promise((ok, no) => {
@@ -239,11 +241,84 @@ function torrentEngine() {
 process.on('exit', () => { try { tProc && tProc.kill(); } catch {} });
 async function torrentProxy(req, res, u) {
   if (!TENGINE) return send(res, 501, { error: 'torrent engine not available in this build' });
+  if (u.pathname.endsWith('/stop') && !tPort) return send(res, 200, { ok: true });
   let port; try { port = await torrentEngine(); } catch (e) { return send(res, 502, { error: String(e.message || e) }); }
-  const kind = u.pathname.endsWith('/info') ? 'info' : u.pathname.endsWith('/status') ? 'status' : 'stream', headers = {}; if (req.headers.range) headers.range = req.headers.range;
+  const kind = u.pathname.endsWith('/stop') ? 'stop' : u.pathname.endsWith('/info') ? 'info' : u.pathname.endsWith('/status') ? 'status' : 'stream', headers = {}; if (req.headers.range) headers.range = req.headers.range;
   const pr = http.request({ host: '127.0.0.1', port, path: '/' + kind + u.search, method: req.method, headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
   pr.on('error', () => { if (!res.headersSent) send(res, 502, { error: 'torrent engine not reachable' }); else try { res.end(); } catch {} });
   res.on('close', () => pr.destroy()); pr.end();
+}
+/* ---------- explicit downloads: kept on disk in a folder the user can see (streaming itself only uses a small temporary cache) ---------- */
+const DLFILE = path.join(DATA, 'downloads.json'); let DL = []; try { DL = JSON.parse(fs.readFileSync(DLFILE, 'utf8')); } catch {}
+DL.forEach(d => { if (d.state === 'downloading' || d.state === 'starting') d.state = 'paused'; d.speed = 0; });
+const saveDL = () => { try { fs.writeFileSync(DLFILE, JSON.stringify(DL.map(d => { const { ac, ...x } = d; return x; }))); } catch {} };
+const drives = () => { if (process.platform !== 'win32') return []; const out = [], sys = String(process.env.SystemDrive || 'C:').toUpperCase(); for (let c = 67; c <= 90; c++) { const L = String.fromCharCode(c) + ':', root = L + '\\'; try { if (!fs.existsSync(root)) continue; const s = fs.statfsSync(root); out.push({ root, path: root + 'Prime OSS', free: s.bavail * s.bsize, size: s.blocks * s.bsize, system: L === sys }); } catch {} } return out; };
+let dlAuto = null;
+const dlDir = () => { if (cfg.dlDir) return cfg.dlDir; if (dlAuto) return dlAuto; const ds = drives(), other = ds.filter(d => !d.system && d.free > 20e9).sort((a, b) => b.free - a.free)[0];   // default: the roomiest drive that is not the system drive (the system SSD stays free for Windows); else Downloads
+  return dlAuto = other ? other.path : (process.env.PRIMEOSS_DL || path.join(os.homedir(), 'Downloads', 'Prime OSS')); };
+const safeName = s => String(s || 'video').replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim().slice(0, 120) || 'video';
+const uniqFile = (dir, base, ext) => { let n = 1, f = base + ext; while (fs.existsSync(path.join(dir, f)) || DL.some(d => d.file === path.join(dir, f))) f = `${base} (${++n})${ext}`; return path.join(dir, f); };
+function engGet(p) { return torrentEngine().then(port => new Promise((ok, no) => { http.get({ host: '127.0.0.1', port, path: p }, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => { try { ok(JSON.parse(b)); } catch { no(new Error('bad answer')); } }); }).on('error', no); })); }
+const dlTorrentQ = d => { const q = new URLSearchParams(d.q); q.set('dir', d.dir); return q.toString(); };
+function httpDownload(d) {
+  if (d.ac) return; const ac = d.ac = new AbortController(), part = d.file + '.part'; let have = 0; try { have = fs.statSync(part).size; } catch {}
+  d.state = 'downloading'; d.err = ''; const hdr = reqH(d.headers, d.ua === 'vlc' ? UA_VLC : UA_CHROME); if (have > 0) hdr.range = 'bytes=' + have + '-';
+  (async () => {
+    const r = await fetch(d.url, { headers: hdr, redirect: 'follow', signal: ac.signal }); if (!r.ok && r.status !== 206) throw new Error('HTTP ' + r.status);
+    const resumed = r.status === 206 && have > 0; if (!resumed) have = 0;
+    const total = +((r.headers.get('content-range') || '').split('/')[1]) || (+r.headers.get('content-length') || 0) + have; d.size = total; d.got = have;
+    const ws = fs.createWriteStream(part, { flags: resumed ? 'a' : 'w' }), reader = r.body.getReader(); let t0 = Date.now(), b0 = d.got;
+    try { for (;;) { const { done, value } = await reader.read(); if (done) break; if (!ws.write(value)) await new Promise(k => ws.once('drain', k)); d.got += value.length; const dt = Date.now() - t0; if (dt > 1000) { d.speed = Math.round((d.got - b0) / dt * 1000); t0 = Date.now(); b0 = d.got; } } } finally { await new Promise(k => ws.end(k)); }
+    fs.renameSync(part, d.file); d.state = 'done'; d.speed = 0; d.size = d.got; d.ac = null; saveDL();
+  })().catch(e => { d.ac = null; d.speed = 0; if (d.state === 'downloading') { d.state = ac.signal.aborted ? 'paused' : 'error'; d.err = ac.signal.aborted ? '' : String(e.message || e); } saveDL(); });
+}
+async function dlRefresh() {
+  if (!tPort) return;   // engine not running: nothing live
+  for (const d of DL.filter(x => x.kind === 'torrent' && (x.state === 'downloading' || x.state === 'starting'))) {
+    try { const j = await engGet('/dl/info?ih=' + d.ih); if (j.state === 'none') { d.state = 'paused'; continue; } d.state = j.state; d.err = j.error || ''; if (j.name && !d.name) d.name = j.name; d.size = j.size || d.size; d.got = j.got || 0; d.speed = j.speed || 0; d.peers = j.peers || 0; if (j.path) d.file = j.path; if (j.state === 'done') { d.speed = 0; saveDL(); } } catch {}
+  }
+}
+const dlPublic = d => ({ id: d.id, kind: d.kind, title: d.title, state: d.state, size: d.size || 0, got: d.got || 0, speed: d.speed || 0, peers: d.peers || 0, err: d.err || '', file: d.file || '', t: d.t });
+async function dlApi(req, res, u) {
+  if (!isLocal(req)) return send(res, 403, { error: 'downloads can only be managed on this PC' });
+  const k = u.pathname.slice(8), id = u.searchParams.get('id'), d = DL.find(x => x.id === id);
+  if (k === 'list') { await dlRefresh(); return send(res, 200, { dir: dlDir(), items: DL.map(dlPublic) }); }
+  if (k === 'drives') return send(res, 200, { dir: dlDir(), drives: drives() });
+  if (k === 'dir') { const set = u.searchParams.get('set'); if (set != null) { if (!path.isAbsolute(set)) return send(res, 400, { error: 'Enter a full folder path, like C:\\Users\\you\\Videos' }); try { fs.mkdirSync(set, { recursive: true }); fs.accessSync(set, fs.constants.W_OK); } catch (e) { return send(res, 400, { error: 'Cannot use that folder: ' + (e.code || e.message) }); } cfg.dlDir = set; saveCfg(); dlAuto = null; } return send(res, 200, { dir: dlDir() }); }
+  if (k === 'start') {
+    const url = u.searchParams.get('url') || '', title = safeName(u.searchParams.get('title')), dir = dlDir();
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return send(res, 400, { error: 'Cannot create the download folder: ' + (e.code || e.message) }); }
+    let tu; try { tu = new URL(url, 'http://127.0.0.1'); } catch { return send(res, 400, { error: 'bad link' }); }
+    if (tu.pathname === '/api/torrent/stream') {
+      const ih = (tu.searchParams.get('ih') || '').toLowerCase(); if (!/^[a-f0-9]{40}$/.test(ih) && !/^[a-z2-7]{32}$/.test(ih)) return send(res, 400, { error: 'bad torrent' });
+      const ex = DL.find(x => x.kind === 'torrent' && x.ih === ih && x.state !== 'error' && x.state !== 'done'); if (ex) return send(res, 200, dlPublic(ex));
+      const q = {}; for (const p of ['ih', 'idx', 'tr', 'px']) if (tu.searchParams.has(p)) q[p] = tu.searchParams.get(p);
+      const e = { id: crypto.randomBytes(6).toString('hex'), kind: 'torrent', title, ih, q, dir, state: 'starting', size: 0, got: 0, file: '', t: Date.now() }; DL.push(e); saveDL();
+      try { const j = await engGet('/dl/start?' + dlTorrentQ(e)); e.state = j.state === 'none' ? 'starting' : j.state; } catch (er) { e.state = 'error'; e.err = String(er.message || er); } saveDL(); return send(res, 200, dlPublic(e));
+    }
+    if (!okUrl(url) || /^magnet:/i.test(url)) return send(res, 400, { error: 'This source has no direct link to download' });
+    const ext = (/\.(mp4|mkv|m4v|avi|mov|webm|ts|m2ts)(?:$|\?)/i.exec(new URL(url).pathname + '?') || [])[1]; const e = { id: crypto.randomBytes(6).toString('hex'), kind: 'http', title, url, headers: decH(u.searchParams.get('h')), ua: u.searchParams.get('ua') || '', dir, file: uniqFile(dir, title, '.' + (ext || 'mp4').toLowerCase()), state: 'starting', size: 0, got: 0, t: Date.now() };
+    DL.push(e); saveDL(); httpDownload(e); return send(res, 200, dlPublic(e));
+  }
+  if (!d) return send(res, 404, { error: 'unknown download' });
+  if (k === 'pause') { if (d.kind === 'http') { if (d.ac) d.ac.abort(); d.state = 'paused'; } else { d.state = 'paused'; try { await engGet('/dl/pause?ih=' + d.ih); } catch {} } d.speed = 0; saveDL(); return send(res, 200, dlPublic(d)); }
+  if (k === 'resume') {
+    if (d.kind === 'http') { d.ac = null; httpDownload(d); } else { try { let j = await engGet('/dl/resume?ih=' + d.ih); if (j.state === 'none') j = await engGet('/dl/start?' + dlTorrentQ(d)); d.state = j.state; } catch (er) { d.state = 'error'; d.err = String(er.message || er); } }
+    saveDL(); return send(res, 200, dlPublic(d));
+  }
+  if (k === 'cancel' || k === 'remove') {
+    const keep = k === 'remove' && d.state === 'done';   // "remove" on a finished item only clears the list entry, the file stays
+    if (d.kind === 'http') { try { d.ac && d.ac.abort(); } catch {} if (!keep) { try { fs.rmSync(d.file + '.part', { force: true }); } catch {} } }
+    else if (!keep && tPort) { try { await engGet('/dl/cancel?del=1&ih=' + d.ih); } catch {} }
+    DL = DL.filter(x => x !== d); saveDL(); return send(res, 200, { ok: true });
+  }
+  if (k === 'open') {
+    const dir = dlDir(); let target = d.file && fs.existsSync(d.file) ? d.file : dir; try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+    const rel = path.relative(dir, target); if (rel.startsWith('..') || path.isAbsolute(rel)) target = dir;   // only ever opens inside the download folder
+    try { const win = process.platform === 'win32', c = win ? ['explorer.exe', target === dir ? [dir] : ['/select,' + target]] : process.platform === 'darwin' ? ['open', [target === dir ? dir : '-R', ...(target === dir ? [] : [target])]] : ['xdg-open', [target === dir ? dir : path.dirname(target)]]; spawn(c[0], c[1], { detached: true, stdio: 'ignore', windowsHide: false }).on('error', () => {}).unref(); } catch {}
+    return send(res, 200, { ok: true });
+  }
+  return send(res, 404, { error: 'unknown' });
 }
 function uaOf(s) { return s === 'vlc' ? UA_VLC : (s && s.length > 6 ? s : UA_CHROME); }
 async function streamProxy(req, res, u) {

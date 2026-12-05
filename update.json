@@ -1,7 +1,7 @@
 {
-  "version": "0.7.4",
-  "notes": "Streaming now uses RAM only (no disk writes), Download button with a folder you choose, startup cleans old torrent temp files, small fixes.",
-  "minShell": "0.0.0",
+  "version": "0.7.5",
+  "notes": "Downloads fixed: saves the real video (also from stream playlists), clear errors instead of tiny files, Show file opens the right folder",
+  "minShell": "0.5.8",
   "files": [
     {
       "path": "admin.html",
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "a15cdd66aaf236afcab34728c4076d278e333877f6a9aa3d82b8d9c12cee9ec2",
+      "sha256": "dd7847d7c0f7a38bb4af885d5427ef9cc8c8c2f650b44cdf8ce34429d6aa13c1",
       "url": "files/app.js"
     },
     {
@@ -70,9 +70,9 @@
     },
     {
       "path": "server.js",
-      "sha256": "90237b83c3e6c649c77d7034e5fddad9e5c6b55020dc5f19fd46ac657ce7b50f",
+      "sha256": "ec89f3df681249b5a617ba5b5d25bc535856f14ddfdc65ecac73f7e940fefb83",
       "url": "files/server.js"
     }
   ],
-  "sig": "XAlW1fyM5Bh9Nj51c7+aysnvu9kjSHd7M3P6YrugJ/r3whejjnk/sOJsXrLHyciyD7G8Y0FvqaFwDBkGzVnHAQ=="
+  "sig": "/e/dbS26QmhRBVldCU9CpMeBCg59vcVxLRmOiJ1EG4I8mBGi/VxawML3OBvzwBKyQ8M/VRyieBqINjxEo4adDg=="
 }
